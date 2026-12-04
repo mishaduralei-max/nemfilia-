@@ -179,37 +179,114 @@
       return;
     }
 
-    state.onlineStatus = "Ищем в интернет-каталоге…";
+    state.onlineStatus = "Ищем треки и профили исполнителей…";
     renderOnlineResults();
 
+    const mapRemoteTrack = item => ({
+      id: "audius:" + item.id,
+      sourceId: item.id,
+      title: item.title,
+      artist: item.user?.name || "Неизвестный исполнитель",
+      artwork: item.artwork?.["150x150"] || item.artwork?.["480x480"] || "",
+      duration: item.duration || 0,
+      isRemote: true,
+      permalink: item.permalink || ""
+    });
+
     try {
-      const params = new URLSearchParams({
+      const trackParams = new URLSearchParams({
         query: cleanQuery,
         limit: "20",
         sort_method: "relevant"
       });
-      const response = await fetch(AUDIUS_API + "/tracks/search?" + params);
-      if (!response.ok) throw new Error("HTTP " + response.status);
+      const userParams = new URLSearchParams({
+        query: cleanQuery,
+        limit: "10",
+        sort_method: "relevant"
+      });
 
-      const payload = await response.json();
+      const [trackResult, userResult] = await Promise.allSettled([
+        fetch(AUDIUS_API + "/tracks/search?" + trackParams)
+          .then(response => {
+            if (!response.ok) throw new Error("Tracks HTTP " + response.status);
+            return response.json();
+          }),
+        fetch(AUDIUS_API + "/users/search?" + userParams)
+          .then(response => {
+            if (!response.ok) throw new Error("Users HTTP " + response.status);
+            return response.json();
+          })
+      ]);
+
       if (requestId !== state.onlineRequest) return;
+      if (trackResult.status === "rejected" && userResult.status === "rejected") {
+        throw trackResult.reason || userResult.reason;
+      }
 
-      state.onlineTracks = (payload.data || [])
-        .filter(item => item && item.id && item.title)
-        .map(item => ({
-          id: "audius:" + item.id,
-          sourceId: item.id,
-          title: item.title,
-          artist: item.user?.name || "Неизвестный исполнитель",
-          artwork: item.artwork?.["150x150"] || item.artwork?.["480x480"] || "",
-          duration: item.duration || 0,
-          isRemote: true,
-          permalink: item.permalink || ""
-        }));
+      const generalTracks = trackResult.status === "fulfilled"
+        ? (trackResult.value.data || [])
+            .filter(item => item && item.id && item.title)
+            .map(mapRemoteTrack)
+        : [];
 
+      let artistTracks = [];
+      let artistNames = [];
+
+      if (userResult.status === "fulfilled") {
+        const firstTerm = normalizeText(cleanQuery).split(/\s+/)[0] || "";
+        const matchingUsers = (userResult.value.data || [])
+          .filter(user => user && user.id)
+          .filter(user => {
+            const name = normalizeText(user.name);
+            const handle = normalizeText(user.handle);
+            return firstTerm && (
+              name === firstTerm ||
+              handle === firstTerm ||
+              name.includes(firstTerm) ||
+              handle.includes(firstTerm)
+            );
+          })
+          .slice(0, 3);
+
+        const artistTrackResults = await Promise.allSettled(
+          matchingUsers.map(user => {
+            const params = new URLSearchParams({
+              limit: "20",
+              sort_method: "recent"
+            });
+            return fetch(
+              AUDIUS_API + "/users/" + encodeURIComponent(user.id) + "/tracks?" + params
+            ).then(response => {
+              if (!response.ok) throw new Error("Artist tracks HTTP " + response.status);
+              return response.json();
+            });
+          })
+        );
+
+        if (requestId !== state.onlineRequest) return;
+
+        artistNames = matchingUsers.map(user => user.name || user.handle || "Исполнитель");
+        artistTracks = artistTrackResults
+          .filter(result => result.status === "fulfilled")
+          .flatMap(result => result.value.data || [])
+          .filter(item => item && item.id && item.title)
+          .map(mapRemoteTrack);
+      }
+
+      const uniqueTracks = new Map();
+      [...artistTracks, ...generalTracks].forEach(track => {
+        if (!uniqueTracks.has(track.sourceId)) {
+          uniqueTracks.set(track.sourceId, track);
+        }
+      });
+
+      state.onlineTracks = [...uniqueTracks.values()];
+      const artistLabel = artistNames.length
+        ? " Профили: " + artistNames.join(", ") + "."
+        : "";
       state.onlineStatus = state.onlineTracks.length
-        ? "Найдено в Audius: " + state.onlineTracks.length
-        : "В каталоге ничего не найдено. Попробуй другой запрос.";
+        ? "Найдено в Audius: " + state.onlineTracks.length + "." + artistLabel
+        : "В Audius совпадений не найдено." + artistLabel;
       renderOnlineResults();
     } catch (error) {
       if (requestId !== state.onlineRequest) return;
