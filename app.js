@@ -969,6 +969,9 @@
   $("#searchInput")?.addEventListener("input", event => {
     state.search = event.target.value;
     state.searchPageSize = 20;
+    state.onlineRequest++;
+    state.onlineTracks = [];
+    state.onlineStatus = event.target.value.trim().length >= 2 ? "Подготовка поиска…" : "";
     renderAll();
 
     clearTimeout(onlineSearchTimer);
