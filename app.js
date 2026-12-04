@@ -28,8 +28,11 @@
   };
 
   const audio = $("#audioPlayer");
+  const progressBar = $("#progressBar");
+
   let db;
   let toastTimer;
+  let isSeeking = false;
 
   function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -54,6 +57,7 @@
     element.classList.remove("hidden");
 
     clearTimeout(toastTimer);
+
     toastTimer = setTimeout(() => {
       element.classList.add("hidden");
     }, 2600);
@@ -305,7 +309,6 @@
     renderQueue();
   }
 
-  // Открытие системного выбора аудиофайлов
   function openAudioPicker() {
     const picker = $("#audioFileInput");
 
@@ -402,6 +405,60 @@
     }
   }
 
+  function updateProgress() {
+    if (!progressBar || !audio) return;
+
+    const duration = audio.duration;
+    const validDuration = Number.isFinite(duration) && duration > 0;
+
+    progressBar.min = "0";
+    progressBar.max = "1000";
+    progressBar.step = "1";
+    progressBar.disabled = !validDuration;
+
+    if (validDuration && !isSeeking) {
+      const percent = Math.max(
+        0,
+        Math.min(100, audio.currentTime / duration * 100)
+      );
+
+      progressBar.value = String(
+        Math.round(percent * 10)
+      );
+
+      progressBar.style.background =
+        `linear-gradient(to right,
+          var(--accent) 0%,
+          var(--accent) ${percent}%,
+          #383838 ${percent}%,
+          #383838 100%)`;
+    }
+
+    if ($("#currentTime")) {
+      $("#currentTime").textContent = formatTime(audio.currentTime);
+    }
+
+    if ($("#duration")) {
+      $("#duration").textContent = validDuration
+        ? formatTime(duration)
+        : "0:00";
+    }
+  }
+
+  function seekAudio(value) {
+    const duration = audio.duration;
+
+    if (!Number.isFinite(duration) || duration <= 0) return;
+
+    const fraction = Math.max(
+      0,
+      Math.min(1, Number(value) / 1000)
+    );
+
+    audio.currentTime = fraction * duration;
+    updateProgress();
+  }
+
   function renderPlayer() {
     const track = state.currentTrack;
     if (!track) return;
@@ -419,6 +476,7 @@
     }
 
     updatePlayButtons();
+    updateProgress();
   }
 
   function renderMiniPlayer() {
@@ -470,6 +528,15 @@
     audio.src = state.currentUrl;
     audio.load();
 
+    if (progressBar) {
+      progressBar.value = "0";
+      progressBar.disabled = true;
+      progressBar.style.background = "#383838";
+    }
+
+    if ($("#currentTime")) $("#currentTime").textContent = "0:00";
+    if ($("#duration")) $("#duration").textContent = "0:00";
+
     audio.play().catch(() => {
       notify("Нажми воспроизведение ещё раз");
     });
@@ -483,8 +550,13 @@
     if (!track) return;
 
     if (state.currentTrack?.id === id) {
-      if (audio.paused) audio.play();
-      else audio.pause();
+      if (audio.paused) {
+        audio.play().catch(() => {
+          notify("Не удалось запустить воспроизведение");
+        });
+      } else {
+        audio.pause();
+      }
 
       updatePlayButtons();
       return;
@@ -661,7 +733,6 @@
     renderQueue();
   }
 
-  // Обработка кнопок
   document.addEventListener("click", event => {
     const actionButton = event.target.closest("[data-action]");
     const navButton = event.target.closest("[data-page]");
@@ -734,13 +805,11 @@
     }
   });
 
-  // Файлы: разрешаем выбор сразу нескольких песен
   $("#audioFileInput")?.addEventListener("change", async event => {
     await importFiles(event.target.files);
     event.target.value = "";
   });
 
-  // Поиск
   $("#searchInput")?.addEventListener("input", event => {
     state.search = event.target.value;
     renderAll();
@@ -757,7 +826,6 @@
     renderAll();
   });
 
-  // Медиатека
   $("#selectTracks")?.addEventListener("click", () => {
     state.selectionMode = !state.selectionMode;
     state.selected.clear();
@@ -766,7 +834,6 @@
 
   $("#deleteSelected")?.addEventListener("click", deleteSelected);
 
-  // Профиль
   $("#editProfile")?.addEventListener("click", editProfile);
 
   $("#clearHistory")?.addEventListener("click", () => {
@@ -775,7 +842,6 @@
     notify("История поиска очищена");
   });
 
-  // Очередь
   $("#openQueue")?.addEventListener("click", showQueue);
   $("#playerQueue")?.addEventListener("click", showQueue);
 
@@ -783,7 +849,6 @@
     $("#queuePanel")?.classList.add("hidden");
   });
 
-  // Управление плеером
   $("#closePlayer")?.addEventListener("click", () => {
     $("#playerScreen")?.classList.add("hidden");
   });
@@ -791,8 +856,13 @@
   function togglePlayback() {
     if (!state.currentTrack) return;
 
-    if (audio.paused) audio.play();
-    else audio.pause();
+    if (audio.paused) {
+      audio.play().catch(() => {
+        notify("Не удалось запустить воспроизведение");
+      });
+    } else {
+      audio.pause();
+    }
 
     updatePlayButtons();
   }
@@ -852,31 +922,49 @@
   $("#saveLyrics")?.addEventListener("click", saveLyrics);
   $("#editTrack")?.addEventListener("click", editTrack);
 
-  // Прогресс воспроизведения
-  audio.addEventListener("timeupdate", () => {
-    const progress = $("#progressBar");
+  // Перемотка: подготовка ползунка
+  if (progressBar) {
+    progressBar.type = "range";
+    progressBar.min = "0";
+    progressBar.max = "1000";
+    progressBar.step = "1";
+    progressBar.value = "0";
+    progressBar.disabled = true;
 
-    if (progress && Number.isFinite(audio.duration) && audio.duration > 0) {
-      progress.value = String(
-        Math.round(audio.currentTime / audio.duration * 1000)
-      );
-    }
+    progressBar.addEventListener("pointerdown", () => {
+      isSeeking = true;
+    });
 
-    if ($("#currentTime")) {
-      $("#currentTime").textContent = formatTime(audio.currentTime);
-    }
+    progressBar.addEventListener("pointerup", () => {
+      isSeeking = false;
+      updateProgress();
+    });
 
-    if ($("#duration")) {
-      $("#duration").textContent = formatTime(audio.duration);
-    }
-  });
+    progressBar.addEventListener("touchstart", () => {
+      isSeeking = true;
+    }, { passive: true });
 
-  $("#progressBar")?.addEventListener("input", event => {
-    if (Number.isFinite(audio.duration) && audio.duration > 0) {
-      audio.currentTime =
-        Number(event.target.value) / 1000 * audio.duration;
-    }
-  });
+    progressBar.addEventListener("touchend", () => {
+      isSeeking = false;
+      updateProgress();
+    }, { passive: true });
+
+    progressBar.addEventListener("input", event => {
+      seekAudio(event.target.value);
+    });
+
+    progressBar.addEventListener("change", event => {
+      seekAudio(event.target.value);
+      isSeeking = false;
+      updateProgress();
+    });
+  }
+
+  // Обновление времени и положения ползунка
+  audio.addEventListener("loadedmetadata", updateProgress);
+  audio.addEventListener("durationchange", updateProgress);
+  audio.addEventListener("timeupdate", updateProgress);
+  audio.addEventListener("seeked", updateProgress);
 
   audio.addEventListener("play", updatePlayButtons);
   audio.addEventListener("pause", updatePlayButtons);
@@ -905,15 +993,16 @@
 
 })();
 
-
+// Регистрация офлайн-режима
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js")
       .then(() => {
         console.log("NEMFIL MUSIC: офлайн-режим подключён");
       })
-      .catch((error) => {
+      .catch(error => {
         console.error("Ошибка Service Worker:", error);
       });
   });
 }
+
