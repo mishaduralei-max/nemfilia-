@@ -172,7 +172,7 @@
     return String(value || "")
       .toLocaleLowerCase("ru")
       .replace(/ё/g, "е")
-      .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
       .trim();
   }
 
@@ -219,7 +219,7 @@
 
     const query = normalizeText(state.search);
     if (query) {
-      const terms = query.split(/\\s+/).filter(Boolean);
+      const terms = query.split(/\s+/).filter(Boolean);
       tracks = tracks.map(track => {
         const title = normalizeText(track.title);
         const artist = normalizeText(track.artist);
@@ -229,7 +229,7 @@
         for (const term of terms) {
           if (full.includes(term)) score += title.startsWith(term) ? 5 : 3;
           else {
-            const words = full.split(/\\s+/);
+            const words = full.split(/\s+/);
             const close = words.some(word =>
               word.length >= 5 && editDistanceAtMostOne(word, term)
             );
