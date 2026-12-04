@@ -2,7 +2,7 @@
 window.NEMFIL_CONFIG = {
   // Название приложения
   appName: "NEMFIL MUSIC",
-  version: "2.0.1",
+  version: "2.1.0",
 
   // Настройки локальной библиотеки
   library: {
@@ -13,9 +13,8 @@ window.NEMFIL_CONFIG = {
     historyKey: "nemfil_music_history_v2"
   },
 
-  // Интернет-каталог подключим через сервер на следующем этапе.
-  // Пока оставляем пустым.
-  searchEndpoint: "",
+  // Публичный каталог Audius для поиска и онлайн-воспроизведения.
+  searchEndpoint: "https://discoveryprovider.audius.co/v1",
 
   // Настройки поиска
   search: {
