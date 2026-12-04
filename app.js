@@ -19,6 +19,7 @@
     category: "all",
     version: "original",
     search: "",
+    searchPageSize: 20,
     sort: "relevance",
     queue: [],
     repeat: 0,
@@ -167,16 +168,48 @@
       .test(`${track.title} ${track.artist}`);
   }
 
-  function getFilteredTracks() {
+  function normalizeText(value) {
+    return String(value || "")
+      .toLocaleLowerCase("ru")
+      .replace(/ё/g, "е")
+      .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+      .trim();
+  }
+
+  function getLibraryTracks() {
     let tracks = [...state.tracks];
 
     if (state.category === "favorites") {
       tracks = tracks.filter(track => state.favorites.has(track.id));
-    }
-
-    if (state.category === "downloaded") {
+    } else if (state.category === "downloaded") {
       tracks = tracks.filter(track => Boolean(track.blob));
     }
+
+    if (state.sort === "az") {
+      tracks.sort((a, b) => a.title.localeCompare(b.title, "ru"));
+    } else {
+      tracks.sort((a, b) => b.addedAt - a.addedAt);
+    }
+
+    return tracks;
+  }
+
+  function editDistanceAtMostOne(a, b) {
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0, j = 0, edits = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++edits > 1) return false;
+      if (a.length > b.length) i++;
+      else if (b.length > a.length) j++;
+      else { i++; j++; }
+    }
+    if (i < a.length || j < b.length) edits++;
+    return edits <= 1;
+  }
+
+  function getSearchTracks() {
+    let tracks = [...state.tracks];
 
     if (state.version === "original") {
       tracks = tracks.filter(track => !isRemix(track));
@@ -184,24 +217,39 @@
       tracks = tracks.filter(isRemix);
     }
 
-    if (state.search.trim()) {
-      const query = state.search.toLowerCase().replace(/ё/g, "е");
+    const query = normalizeText(state.search);
+    if (query) {
+      const terms = query.split(/\\s+/).filter(Boolean);
+      tracks = tracks.map(track => {
+        const title = normalizeText(track.title);
+        const artist = normalizeText(track.artist);
+        const full = `${title} ${artist}`;
+        let score = 0;
 
-      tracks = tracks.filter(track => {
-        const text = `${track.title} ${track.artist}`
-          .toLowerCase()
-          .replace(/ё/g, "е");
+        for (const term of terms) {
+          if (full.includes(term)) score += title.startsWith(term) ? 5 : 3;
+          else {
+            const words = full.split(/\\s+/);
+            const close = words.some(word =>
+              word.length >= 5 && editDistanceAtMostOne(word, term)
+            );
+            if (!close) return null;
+            score += 1;
+          }
+        }
 
-        return text.includes(query) ||
-          query.split(/\s+/).every(word => text.includes(word));
-      });
+        if (title === query) score += 10;
+        return { track, score };
+      }).filter(Boolean)
+        .sort((a, b) => b.score - a.score || b.track.addedAt - a.track.addedAt)
+        .map(item => item.track);
+    } else {
+      tracks = [];
     }
 
     if (state.sort === "az") {
       tracks.sort((a, b) => a.title.localeCompare(b.title, "ru"));
-    }
-
-    if (state.sort === "new") {
+    } else if (state.sort === "new") {
       tracks.sort((a, b) => b.addedAt - a.addedAt);
     }
 
@@ -253,7 +301,7 @@
       state.tracks.length > 0
     );
 
-    const library = getFilteredTracks();
+    const library = getLibraryTracks();
 
     renderList($("#libraryTracks"), library);
 
@@ -262,16 +310,24 @@
       library.length > 0
     );
 
-    renderList($("#searchResults"), getFilteredTracks());
+    const searchTracks = getSearchTracks();
+    const visibleSearchTracks = searchTracks.slice(0, state.searchPageSize);
+    renderList($("#searchResults"), visibleSearchTracks);
 
-    $("#searchMessage")?.classList.toggle(
+    const hasQuery = Boolean(state.search.trim());
+    $("#searchMessage")?.classList.toggle("hidden", hasQuery);
+    $("#searchNoResults")?.classList.toggle(
       "hidden",
-      Boolean(state.search.trim())
+      !hasQuery || searchTracks.length > 0
+    );
+    $("#loadMore")?.classList.toggle(
+      "hidden",
+      searchTracks.length <= visibleSearchTracks.length
     );
 
     if ($("#resultCount")) {
-      $("#resultCount").textContent = state.search
-        ? `${getFilteredTracks().length} найдено`
+      $("#resultCount").textContent = hasQuery
+        ? `${searchTracks.length} найдено`
         : "";
     }
 
@@ -812,6 +868,21 @@
 
   $("#searchInput")?.addEventListener("input", event => {
     state.search = event.target.value;
+    state.searchPageSize = 20;
+    renderAll();
+  });
+
+  $("#searchInput")?.addEventListener("keydown", event => {
+    if (event.key !== "Enter") return;
+    const query = event.target.value.trim();
+    if (!query) return;
+    state.history = [query, ...state.history.filter(item => item !== query)].slice(0, 12);
+    saveSettings();
+    event.target.blur();
+  });
+
+  $("#loadMore")?.addEventListener("click", () => {
+    state.searchPageSize += 20;
     renderAll();
   });
 
@@ -823,6 +894,7 @@
   $("#clearSearch")?.addEventListener("click", () => {
     $("#searchInput").value = "";
     state.search = "";
+    state.searchPageSize = 20;
     renderAll();
   });
 
