@@ -8,7 +8,7 @@
   const DB_NAME = "nemfil_music_database";
   const DB_VERSION = 1;
   const STORE = "tracks";
-  const AUDIUS_API = "https://discoveryprovider.audius.co/v1";
+  const AUDIUS_API = window.NEMFIL_CONFIG?.searchEndpoint || "https://discoveryprovider.audius.co/v1";
 
   const state = {
     tracks: [],
