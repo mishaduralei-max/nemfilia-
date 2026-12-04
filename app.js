@@ -8,7 +8,7 @@
   const DB_NAME = "nemfil_music_database";
   const DB_VERSION = 1;
   const STORE = "tracks";
-  const AUDIUS_API = window.NEMFIL_CONFIG?.searchEndpoint || "https://discoveryprovider.audius.co/v1";
+  const YOUTUBE_API = "https://www.googleapis.com/youtube/v3";
 
   const state = {
     tracks: [],
@@ -168,9 +168,15 @@
       state.onlineTracks.find(track => track.id === id);
   }
 
-  async function searchAudius(query) {
+  function getYouTubeApiKey() {
+    return localStorage.getItem("nemfil_youtube_api_key") ||
+      window.NEMFIL_CONFIG?.youtubeApiKey || "";
+  }
+
+  async function searchYouTube(query) {
     const requestId = ++state.onlineRequest;
     const cleanQuery = query.trim();
+    const apiKey = getYouTubeApiKey();
 
     if (cleanQuery.length < 2) {
       state.onlineTracks = [];
@@ -179,120 +185,72 @@
       return;
     }
 
-    state.onlineStatus = "Ищем треки и профили исполнителей…";
+    if (!apiKey) {
+      state.onlineTracks = [];
+      state.onlineStatus = "Для мирового поиска подключи YouTube Data API key — поле настройки ниже.";
+      renderOnlineResults();
+      return;
+    }
+
+    state.onlineStatus = "Ищем музыку на YouTube…";
     renderOnlineResults();
 
-    const mapRemoteTrack = item => ({
-      id: "audius:" + item.id,
-      sourceId: item.id,
-      title: item.title,
-      artist: item.user?.name || "Неизвестный исполнитель",
-      artwork: item.artwork?.["150x150"] || item.artwork?.["480x480"] || "",
-      duration: item.duration || 0,
-      isRemote: true,
-      permalink: item.permalink || ""
-    });
-
     try {
-      const trackParams = new URLSearchParams({
-        query: cleanQuery,
-        limit: "20",
-        sort_method: "relevant"
+      const params = new URLSearchParams({
+        part: "snippet",
+        type: "video",
+        videoEmbeddable: "true",
+        maxResults: "25",
+        q: cleanQuery,
+        key: apiKey
       });
-      const userParams = new URLSearchParams({
-        query: cleanQuery,
-        limit: "10",
-        sort_method: "relevant"
-      });
-
-      const [trackResult, userResult] = await Promise.allSettled([
-        fetch(AUDIUS_API + "/tracks/search?" + trackParams)
-          .then(response => {
-            if (!response.ok) throw new Error("Tracks HTTP " + response.status);
-            return response.json();
-          }),
-        fetch(AUDIUS_API + "/users/search?" + userParams)
-          .then(response => {
-            if (!response.ok) throw new Error("Users HTTP " + response.status);
-            return response.json();
-          })
-      ]);
-
-      if (requestId !== state.onlineRequest) return;
-      if (trackResult.status === "rejected" && userResult.status === "rejected") {
-        throw trackResult.reason || userResult.reason;
-      }
-
-      const generalTracks = trackResult.status === "fulfilled"
-        ? (trackResult.value.data || [])
-            .filter(item => item && item.id && item.title)
-            .map(mapRemoteTrack)
-        : [];
-
-      let artistTracks = [];
-      let artistNames = [];
-
-      if (userResult.status === "fulfilled") {
-        const firstTerm = normalizeText(cleanQuery).split(/\s+/)[0] || "";
-        const matchingUsers = (userResult.value.data || [])
-          .filter(user => user && user.id)
-          .filter(user => {
-            const name = normalizeText(user.name);
-            const handle = normalizeText(user.handle);
-            return firstTerm && (
-              name === firstTerm ||
-              handle === firstTerm ||
-              name.includes(firstTerm) ||
-              handle.includes(firstTerm)
-            );
-          })
-          .slice(0, 3);
-
-        const artistTrackResults = await Promise.allSettled(
-          matchingUsers.map(user => {
-            const params = new URLSearchParams({
-              limit: "20",
-              sort_method: "recent"
-            });
-            return fetch(
-              AUDIUS_API + "/users/" + encodeURIComponent(user.id) + "/tracks?" + params
-            ).then(response => {
-              if (!response.ok) throw new Error("Artist tracks HTTP " + response.status);
-              return response.json();
-            });
-          })
-        );
-
-        if (requestId !== state.onlineRequest) return;
-
-        artistNames = matchingUsers.map(user => user.name || user.handle || "Исполнитель");
-        artistTracks = artistTrackResults
-          .filter(result => result.status === "fulfilled")
-          .flatMap(result => result.value.data || [])
-          .filter(item => item && item.id && item.title)
-          .map(mapRemoteTrack);
-      }
-
-      const uniqueTracks = new Map();
-      [...artistTracks, ...generalTracks].forEach(track => {
-        if (!uniqueTracks.has(track.sourceId)) {
-          uniqueTracks.set(track.sourceId, track);
+      const response = await fetch(YOUTUBE_API + "/search?" + params);
+      if (!response.ok) {
+        const details = await response.json().catch(() => ({}));
+        const reason = details.error?.errors?.[0]?.reason || "";
+        if (response.status === 403 && reason === "quotaExceeded") {
+          throw new Error("Превышен дневной лимит YouTube API. Попробуй завтра.");
         }
+        if (response.status === 403 || response.status === 400) {
+          throw new Error("YouTube API key недействителен или API не включён в Google Cloud.");
+        }
+        throw new Error("YouTube API вернул ошибку " + response.status);
+      }
+      const data = await response.json();
+      if (requestId !== state.onlineRequest) return;
+
+      const unique = new Map();
+      (data.items || []).forEach(item => {
+        const videoId = item.id?.videoId;
+        const snippet = item.snippet;
+        if (!videoId || !snippet?.title) return;
+        const title = snippet.title.replace(/\s+/g, " ").trim();
+        const artist = snippet.channelTitle || "YouTube";
+        const duplicateKey = normalizeText(title) + "|" + normalizeText(artist);
+        if (unique.has(duplicateKey)) return;
+        unique.set(duplicateKey, {
+          id: "youtube:" + videoId,
+          sourceId: videoId,
+          title,
+          artist,
+          artwork: snippet.thumbnails?.high?.url || snippet.thumbnails?.medium?.url || snippet.thumbnails?.default?.url || "",
+          duration: 0,
+          isRemote: true,
+          isYouTube: true,
+          permalink: "https://www.youtube.com/watch?v=" + videoId
+        });
       });
 
-      state.onlineTracks = [...uniqueTracks.values()];
-      const artistLabel = artistNames.length
-        ? " Профили: " + artistNames.join(", ") + "."
-        : "";
+      state.onlineTracks = [...unique.values()];
       state.onlineStatus = state.onlineTracks.length
-        ? "Найдено в Audius: " + state.onlineTracks.length + "." + artistLabel
-        : "В Audius совпадений не найдено." + artistLabel;
+        ? "Найдено на YouTube: " + state.onlineTracks.length + " видео. Обложки — миниатюры оригинальных видео."
+        : "Ничего не найдено. Попробуй другое написание.";
       renderOnlineResults();
     } catch (error) {
       if (requestId !== state.onlineRequest) return;
-      console.error("Audius search:", error);
+      console.error("YouTube search:", error);
       state.onlineTracks = [];
-      state.onlineStatus = "Не удалось подключиться к каталогу. Проверь интернет и попробуй ещё раз.";
+      state.onlineStatus = error.message || "Не удалось выполнить поиск YouTube.";
       renderOnlineResults();
     }
   }
@@ -717,7 +675,7 @@
 
     if (!mini) return;
 
-    mini.classList.toggle("hidden", !track);
+    mini.classList.toggle("hidden", !track || Boolean(track.isYouTube));
 
     if (track) {
       $("#miniTitle").textContent = track.title;
@@ -754,13 +712,33 @@
 
     state.currentTrack = track;
     state.currentUrl = track.isRemote ? null : URL.createObjectURL(track.blob);
-
     state.queue = state.tracks.map(item => item.id);
 
-    audio.src = track.isRemote
-      ? AUDIUS_API + "/tracks/" + encodeURIComponent(track.sourceId) + "/stream"
-      : state.currentUrl;
-    audio.load();
+    const playerScreen = $("#playerScreen");
+    const playerCover = $("#playerCover");
+    playerScreen?.classList.toggle("youtube-active", Boolean(track.isYouTube));
+
+    if (track.isYouTube) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      if (playerCover) {
+        playerCover.innerHTML = '<iframe class="youtube-embed" title="YouTube music player" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(track.sourceId) + '?autoplay=1&playsinline=1&rel=0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+      }
+    } else {
+      if (playerCover) {
+        playerCover.textContent = "♫";
+        playerCover.style.backgroundImage = track.artwork ? 'url("' + track.artwork.replace(/"/g, "") + '")' : "";
+        playerCover.style.backgroundSize = "cover";
+        playerCover.style.backgroundPosition = "center";
+      }
+      audio.src = track.isRemote ? "" : state.currentUrl;
+      audio.load();
+      if (track.isRemote) {
+        notify("Этот онлайн-источник больше не используется. Найди трек на YouTube.");
+        return;
+      }
+    }
 
     if (progressBar) {
       progressBar.value = "0";
@@ -771,9 +749,11 @@
     if ($("#currentTime")) $("#currentTime").textContent = "0:00";
     if ($("#duration")) $("#duration").textContent = "0:00";
 
-    audio.play().catch(() => {
-      notify("Нажми воспроизведение ещё раз");
-    });
+    if (!track.isYouTube) {
+      audio.play().catch(() => {
+        notify("Нажми воспроизведение ещё раз");
+      });
+    }
 
     $("#playerScreen")?.classList.remove("hidden");
     renderAll();
@@ -1056,7 +1036,21 @@
 
     clearTimeout(onlineSearchTimer);
     const query = event.target.value;
-    onlineSearchTimer = setTimeout(() => searchAudius(query), 450);
+    onlineSearchTimer = setTimeout(() => searchYouTube(query), 450);
+  });
+
+  $("#saveYouTubeKey")?.addEventListener("click", () => {
+    const field = $("#youtubeApiKey");
+    const value = field?.value.trim() || "";
+    if (!value) {
+      localStorage.removeItem("nemfil_youtube_api_key");
+      notify("Ключ YouTube API удалён");
+    } else {
+      localStorage.setItem("nemfil_youtube_api_key", value);
+      notify("Ключ YouTube API сохранён на этом устройстве");
+    }
+    state.onlineRequest++;
+    if (state.search.trim().length >= 2) searchYouTube(state.search);
   });
 
   $("#searchInput")?.addEventListener("keydown", event => {
@@ -1114,10 +1108,17 @@
 
   $("#closePlayer")?.addEventListener("click", () => {
     $("#playerScreen")?.classList.add("hidden");
+    $("#playerScreen")?.classList.remove("youtube-active");
+    const cover = $("#playerCover");
+    if (cover?.querySelector("iframe")) cover.textContent = "♫";
   });
 
   function togglePlayback() {
     if (!state.currentTrack) return;
+    if (state.currentTrack.isYouTube) {
+      notify("Управляй воспроизведением кнопками самого YouTube-плеера.");
+      return;
+    }
 
     if (audio.paused) {
       audio.play().catch(() => {
@@ -1239,6 +1240,8 @@
 
   async function start() {
     loadSettings();
+    const savedYouTubeKey = getYouTubeApiKey();
+    if ($("#youtubeApiKey") && savedYouTubeKey) $("#youtubeApiKey").value = savedYouTubeKey;
 
     try {
       await openDatabase();
