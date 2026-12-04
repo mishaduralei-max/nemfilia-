@@ -1,1 +1,142 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090909">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./style.css">
+  <title>NEMFIL MUSIC 2.0</title>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">NEMFIL <span>MUSIC</span></div>
+      <button id="profileBtn" class="avatar">N</button>
+    </header>
+
+    <main>
+      <section id="homeScreen" class="screen active">
+        <p class="eyebrow">ТВОЯ МУЗЫКА</p>
+        <h1>Слушай<br><span>своё.</span></h1>
+
+        <div class="hero">
+          <div>
+            <p class="eyebrow">ЛИЧНАЯ МЕДИАТЕКА</p>
+            <h2>Всё начинается<br>с первого трека.</h2>
+            <button id="addHero" class="primary">＋ Добавить музыку</button>
+          </div>
+          <div class="disc">N</div>
+        </div>
+
+        <div class="sectionHead">
+          <h2>Недавно добавлено</h2>
+          <button class="textBtn" data-tab="library">Все</button>
+        </div>
+        <div id="recentList" class="trackList empty">Пока здесь пусто</div>
+      </section>
+
+      <section id="searchScreen" class="screen">
+        <p class="eyebrow">ПОИСК</p>
+        <h1>Найди<br><span>трек.</span></h1>
+        <input id="searchInput" class="search" placeholder="Название или исполнитель">
+        <div id="searchList" class="trackList empty">Начни вводить запрос</div>
+      </section>
+
+      <section id="libraryScreen" class="screen">
+        <p class="eyebrow">ТВОЯ КОЛЛЕКЦИЯ</p>
+        <h1>Моя<br><span>музыка.</span></h1>
+        <div class="libraryActions">
+          <button id="addLibrary" class="primary">＋ Добавить песни</button>
+          <button id="selectMode" class="secondary">Выбрать</button>
+        </div>
+        <div class="filters">
+          <button class="filter active" data-filter="all">Все</button>
+          <button class="filter" data-filter="fav">Избранное</button>
+        </div>
+        <div id="libraryList" class="trackList empty">Добавь свои первые песни</div>
+      </section>
+
+      <section id="profileScreen" class="screen">
+        <p class="eyebrow">ЛОКАЛЬНЫЙ ПРОФИЛЬ</p>
+        <h1>Твой<br><span>профиль.</span></h1>
+        <div class="profileCard">
+          <div class="bigAvatar" id="bigAvatar">N</div>
+          <input id="userName" value="NEMFIL" maxlength="24">
+          <p>@nemfil-local</p>
+          <p class="muted">Профиль хранится на этом устройстве.</p>
+          <div class="stats">
+            <div><b id="trackCount">0</b><small>треков</small></div>
+            <div><b id="favCount">0</b><small>избранное</small></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="home"><span>⌂</span>Главная</button>
+      <button class="tab" data-tab="search"><span>⌕</span>Поиск</button>
+      <button class="tab" data-tab="library"><span>▤</span>Медиатека</button>
+      <button class="tab" data-tab="profile"><span>◉</span>Профиль</button>
+    </nav>
+
+    <div id="miniPlayer" class="miniPlayer hidden">
+      <button id="miniPlay" class="playSmall">▶</button>
+      <div class="miniInfo">
+        <b id="miniTitle">—</b>
+        <small id="miniArtist">—</small>
+      </div>
+      <button id="openPlayer" class="expand">⌃</button>
+    </div>
+  </div>
+
+  <input id="fileInput" type="file" accept="audio/*" multiple hidden>
+
+  <div id="player" class="player hidden">
+    <div class="playerTop">
+      <button id="closePlayer">⌄</button>
+      <span>СЕЙЧАС ИГРАЕТ</span>
+      <button id="hideMini">—</button>
+    </div>
+    <div class="cover"><div class="coverDisc">N</div></div>
+    <div class="nowText">
+      <div>
+        <h2 id="nowTitle">Название трека</h2>
+        <p id="nowArtist">Исполнитель</p>
+      </div>
+      <button id="nowFav">♡</button>
+    </div>
+    <input id="seek" class="seek" type="range" min="0" max="100" value="0">
+    <div class="times">
+      <span id="currentTime">0:00</span>
+      <span id="duration">0:00</span>
+    </div>
+    <div class="controls">
+      <button id="shuffle">⤨</button>
+      <button id="previous">|◀</button>
+      <button id="togglePlay" class="bigPlay">▶</button>
+      <button id="next">▶|</button>
+      <button id="repeat">↻</button>
+    </div>
+    <div class="playerBottom">
+      <button id="lyricsBtn">Текст песни</button>
+      <button id="queueBtn">Очередь</button>
+    </div>
+    <div id="lyricsPanel" class="panel hidden">
+      <textarea id="lyricsText" placeholder="Добавь текст песни..."></textarea>
+      <button id="saveLyrics" class="primary">Сохранить текст</button>
+    </div>
+    <div id="queuePanel" class="panel hidden">
+      <div id="queueList"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
+
