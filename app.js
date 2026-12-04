@@ -2,8 +2,8 @@
 (() => {
   "use strict";
 
-  const $ = (selector) => document.querySelector(selector);
-  const $$ = (selector) => [...document.querySelectorAll(selector)];
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
 
   const DB_NAME = "nemfil_music_database";
   const DB_VERSION = 1;
@@ -83,8 +83,7 @@
   function databaseRequest(mode, action) {
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(STORE, mode);
-      const store = transaction.objectStore(STORE);
-      const request = action(store);
+      const request = action(transaction.objectStore(STORE));
 
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
@@ -100,21 +99,20 @@
   }
 
   async function loadTracks() {
-    const records = await databaseRequest("readonly", store => store.getAll());
+    state.tracks = await databaseRequest(
+      "readonly",
+      store => store.getAll()
+    ) || [];
 
-    state.tracks = records || [];
     state.tracks.sort((a, b) => b.addedAt - a.addedAt);
-
     renderAll();
   }
 
   function loadSettings() {
     try {
-      const favorites = JSON.parse(
-        localStorage.getItem("nemfil_favorites") || "[]"
+      state.favorites = new Set(
+        JSON.parse(localStorage.getItem("nemfil_favorites") || "[]")
       );
-
-      state.favorites = new Set(favorites);
 
       state.profile = JSON.parse(
         localStorage.getItem("nemfil_profile") ||
@@ -151,10 +149,9 @@
   function formatTime(seconds) {
     if (!Number.isFinite(seconds)) return "0:00";
 
-    const minutes = Math.floor(seconds / 60);
-    const remaining = Math.floor(seconds % 60);
-
-    return `${minutes}:${String(remaining).padStart(2, "0")}`;
+    return `${Math.floor(seconds / 60)}:${String(
+      Math.floor(seconds % 60)
+    ).padStart(2, "0")}`;
   }
 
   function getTrack(id) {
@@ -174,7 +171,7 @@
     }
 
     if (state.category === "downloaded") {
-      tracks = tracks.filter(track => track.blob);
+      tracks = tracks.filter(track => Boolean(track.blob));
     }
 
     if (state.version === "original") {
@@ -207,54 +204,37 @@
     return tracks;
   }
 
-  function coverHTML(track, className = "track-cover") {
-    return `
-      <div class="${className}">
-        ♫
-      </div>
-    `;
-  }
-
   function trackRow(track) {
-    const favorite = state.favorites.has(track.id);
-    const selected = state.selected.has(track.id);
-
     return `
       <div class="track-row" data-track-id="${escapeHTML(track.id)}">
-        ${coverHTML(track)}
+        <div class="track-cover">♫</div>
 
         <div class="track-info">
           <strong>${escapeHTML(track.title)}</strong>
-          <span>${escapeHTML(track.artist || "Неизвестный исполнитель")}</span>
+          <span>${escapeHTML(track.artist)}</span>
         </div>
 
-        <button data-action="favorite"
-          aria-label="Избранное"
-          title="Избранное">
-          ${favorite ? "♥" : "♡"}
+        <button data-action="favorite">
+          ${state.favorites.has(track.id) ? "♥" : "♡"}
         </button>
 
         ${
           state.selectionMode
-            ? `<button data-action="select" aria-label="Выбрать">
-                ${selected ? "☑" : "□"}
+            ? `<button data-action="select">
+                ${state.selected.has(track.id) ? "☑" : "□"}
               </button>`
-            : `<button data-action="delete-one"
-                aria-label="Удалить песню"
-                title="Удалить">⋯</button>`
+            : `<button data-action="delete-one">⋯</button>`
         }
 
-        <button data-action="play" aria-label="Воспроизвести">
-          ▶
-        </button>
+        <button data-action="play">▶</button>
       </div>
     `;
   }
 
   function renderList(element, tracks) {
-    if (!element) return;
-
-    element.innerHTML = tracks.map(trackRow).join("");
+    if (element) {
+      element.innerHTML = tracks.map(trackRow).join("");
+    }
   }
 
   function renderAll() {
@@ -264,73 +244,89 @@
 
     renderList($("#recentTracks"), recent);
 
-    const homeEmpty = $("#homeEmpty");
-    if (homeEmpty) {
-      homeEmpty.classList.toggle("hidden", state.tracks.length > 0);
-    }
+    $("#homeEmpty")?.classList.toggle(
+      "hidden",
+      state.tracks.length > 0
+    );
 
     const library = getFilteredTracks();
 
     renderList($("#libraryTracks"), library);
 
-    const libraryEmpty = $("#libraryEmpty");
-    if (libraryEmpty) {
-      libraryEmpty.classList.toggle("hidden", library.length > 0);
-    }
+    $("#libraryEmpty")?.classList.toggle(
+      "hidden",
+      library.length > 0
+    );
 
     renderList($("#searchResults"), getFilteredTracks());
 
-    const searchMessage = $("#searchMessage");
-    if (searchMessage) {
-      searchMessage.classList.toggle(
-        "hidden",
-        Boolean(state.search.trim())
-      );
-    }
+    $("#searchMessage")?.classList.toggle(
+      "hidden",
+      Boolean(state.search.trim())
+    );
 
-    const resultCount = $("#resultCount");
-    if (resultCount) {
-      resultCount.textContent = state.search
+    if ($("#resultCount")) {
+      $("#resultCount").textContent = state.search
         ? `${getFilteredTracks().length} найдено`
         : "";
     }
 
-    const count = $("#trackCount");
-    if (count) {
-      count.textContent = `${state.tracks.length} композиций`;
+    if ($("#trackCount")) {
+      $("#trackCount").textContent =
+        `${state.tracks.length} композиций`;
     }
 
-    const name = $("#profileName");
-    if (name) name.textContent = state.profile.name;
-
-    const avatar = $("#profileAvatar");
-    if (avatar) {
-      avatar.textContent = (state.profile.name || "N")
-        .trim()
-        .charAt(0)
-        .toUpperCase();
+    if ($("#profileName")) {
+      $("#profileName").textContent = state.profile.name;
     }
 
-    const deleteButton = $("#deleteSelected");
-    if (deleteButton) {
-      deleteButton.classList.toggle(
+    if ($("#profileAvatar")) {
+      $("#profileAvatar").textContent =
+        state.profile.name.trim().charAt(0).toUpperCase();
+    }
+
+    if ($("#deleteSelected")) {
+      $("#deleteSelected").classList.toggle(
         "hidden",
         !state.selectionMode || state.selected.size === 0
       );
 
-      deleteButton.textContent =
+      $("#deleteSelected").textContent =
         `Удалить выбранные (${state.selected.size})`;
     }
 
-    const selectButton = $("#selectTracks");
-    if (selectButton) {
-      selectButton.textContent =
+    if ($("#selectTracks")) {
+      $("#selectTracks").textContent =
         state.selectionMode ? "Отмена" : "Выбрать";
     }
 
     renderPlayer();
     renderMiniPlayer();
     renderQueue();
+  }
+
+  // Открытие системного выбора аудиофайлов
+  function openAudioPicker() {
+    const picker = $("#audioFileInput");
+
+    if (!picker) {
+      notify("Не найден выбор файлов");
+      return;
+    }
+
+    picker.accept = [
+      "audio/*",
+      ".mp3",
+      ".m4a",
+      ".aac",
+      ".wav",
+      ".ogg",
+      ".flac",
+      ".opus"
+    ].join(",");
+
+    picker.multiple = true;
+    picker.click();
   }
 
   async function importFiles(files) {
@@ -348,11 +344,9 @@
 
     for (const file of list) {
       try {
-        const title = file.name.replace(/\.[^.]+$/, "");
-
         const track = {
           id: makeId(),
-          title,
+          title: file.name.replace(/\.[^.]+$/, ""),
           artist: "Неизвестный исполнитель",
           blob: file,
           type: file.type || "audio/mpeg",
@@ -396,50 +390,6 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function setCurrentTrack(track) {
-    if (!track) return;
-
-    if (state.currentUrl) {
-      URL.revokeObjectURL(state.currentUrl);
-    }
-
-    state.currentTrack = track;
-    state.currentUrl = URL.createObjectURL(track.blob);
-
-    audio.src = state.currentUrl;
-    audio.load();
-
-    state.queue = state.tracks.map(item => item.id);
-
-    audio.play().then(() => {
-      updatePlayButtons();
-    }).catch(() => {
-      notify("Нажми воспроизведение ещё раз");
-    });
-
-    $("#playerScreen")?.classList.remove("hidden");
-
-    renderAll();
-  }
-
-  function playTrack(id) {
-    const track = getTrack(id);
-    if (!track) return;
-
-    if (state.currentTrack?.id === id) {
-      if (audio.paused) {
-        audio.play().catch(() => notify("Не удалось запустить песню"));
-      } else {
-        audio.pause();
-      }
-
-      updatePlayButtons();
-      return;
-    }
-
-    setCurrentTrack(track);
-  }
-
   function updatePlayButtons() {
     const playing = !audio.paused;
 
@@ -456,13 +406,8 @@
     const track = state.currentTrack;
     if (!track) return;
 
-    if ($("#playerTitle")) {
-      $("#playerTitle").textContent = track.title;
-    }
-
-    if ($("#playerArtist")) {
-      $("#playerArtist").textContent = track.artist;
-    }
+    if ($("#playerTitle")) $("#playerTitle").textContent = track.title;
+    if ($("#playerArtist")) $("#playerArtist").textContent = track.artist;
 
     if ($("#lyricsText")) {
       $("#lyricsText").value = track.lyrics || "";
@@ -484,37 +429,68 @@
 
     mini.classList.toggle("hidden", !track);
 
-    if (!track) return;
-
-    $("#miniTitle").textContent = track.title;
-    $("#miniArtist").textContent = track.artist;
+    if (track) {
+      $("#miniTitle").textContent = track.title;
+      $("#miniArtist").textContent = track.artist;
+    }
   }
 
   function renderQueue() {
     const list = $("#queueList");
     if (!list) return;
 
-    if (!state.queue.length) {
-      list.innerHTML = "<p>Очередь пока пуста</p>";
-      return;
-    }
-
     list.innerHTML = state.queue.map(id => {
       const track = getTrack(id);
       if (!track) return "";
 
-      const current = state.currentTrack?.id === id;
-
       return `
         <div class="track-row" data-track-id="${escapeHTML(id)}">
           <div class="track-info">
-            <strong>${current ? "▶ " : ""}${escapeHTML(track.title)}</strong>
+            <strong>${escapeHTML(track.title)}</strong>
             <span>${escapeHTML(track.artist)}</span>
           </div>
           <button data-action="play">▶</button>
         </div>
       `;
-    }).join("");
+    }).join("") || "<p>Очередь пока пуста</p>";
+  }
+
+  function setCurrentTrack(track) {
+    if (!track) return;
+
+    if (state.currentUrl) {
+      URL.revokeObjectURL(state.currentUrl);
+    }
+
+    state.currentTrack = track;
+    state.currentUrl = URL.createObjectURL(track.blob);
+
+    state.queue = state.tracks.map(item => item.id);
+
+    audio.src = state.currentUrl;
+    audio.load();
+
+    audio.play().catch(() => {
+      notify("Нажми воспроизведение ещё раз");
+    });
+
+    $("#playerScreen")?.classList.remove("hidden");
+    renderAll();
+  }
+
+  function playTrack(id) {
+    const track = getTrack(id);
+    if (!track) return;
+
+    if (state.currentTrack?.id === id) {
+      if (audio.paused) audio.play();
+      else audio.pause();
+
+      updatePlayButtons();
+      return;
+    }
+
+    setCurrentTrack(track);
   }
 
   function nextTrack() {
@@ -537,11 +513,7 @@
 
       if (index >= state.tracks.length) {
         if (state.repeat === 2) index = 0;
-        else {
-          audio.pause();
-          audio.currentTime = 0;
-          return;
-        }
+        else return;
       }
     }
 
@@ -559,7 +531,6 @@
     );
 
     index--;
-
     if (index < 0) index = state.tracks.length - 1;
 
     if (state.tracks[index]) {
@@ -571,11 +542,7 @@
     const track = getTrack(id);
     if (!track) return;
 
-    const confirmed = confirm(
-      `Удалить песню «${track.title}» из медиатеки?`
-    );
-
-    if (!confirmed) return;
+    if (!confirm(`Удалить «${track.title}»?`)) return;
 
     await deleteTrackFromDB(id);
 
@@ -603,12 +570,9 @@
 
   async function deleteSelected() {
     const ids = [...state.selected];
-
     if (!ids.length) return;
 
-    if (!confirm(`Удалить выбранные песни (${ids.length})?`)) {
-      return;
-    }
+    if (!confirm(`Удалить выбранные песни (${ids.length})?`)) return;
 
     for (const id of ids) {
       await deleteTrackFromDB(id);
@@ -630,14 +594,13 @@
       track => !state.selected.has(track.id)
     );
 
-    state.selected.clear();
-    state.selectionMode = false;
-
     state.favorites = new Set(
       [...state.favorites].filter(id => !ids.includes(id))
     );
 
     state.queue = state.queue.filter(id => !ids.includes(id));
+    state.selected.clear();
+    state.selectionMode = false;
 
     saveSettings();
     renderAll();
@@ -655,23 +618,13 @@
     renderAll();
   }
 
-  function showQueue() {
-    $("#queuePanel")?.classList.remove("hidden");
-    renderQueue();
-  }
+  function editProfile() {
+    const name = prompt("Как тебя называть?", state.profile.name);
+    if (name === null) return;
 
-  function closeQueue() {
-    $("#queuePanel")?.classList.add("hidden");
-  }
-
-  function saveLyrics() {
-    if (!state.currentTrack) return;
-
-    state.currentTrack.lyrics = $("#lyricsText")?.value || "";
-
-    saveTrack(state.currentTrack)
-      .then(() => notify("Текст сохранён"))
-      .catch(() => notify("Не удалось сохранить текст"));
+    state.profile.name = name.trim() || "Слушатель";
+    saveSettings();
+    renderAll();
   }
 
   function editTrack() {
@@ -693,30 +646,23 @@
     });
   }
 
-  function editProfile() {
-    const name = prompt("Как тебя называть?", state.profile.name);
+  function saveLyrics() {
+    if (!state.currentTrack) return;
 
-    if (name === null) return;
+    state.currentTrack.lyrics = $("#lyricsText")?.value || "";
 
-    state.profile.name = name.trim() || "Слушатель";
-    saveSettings();
-    renderAll();
+    saveTrack(state.currentTrack)
+      .then(() => notify("Текст сохранён"))
+      .catch(() => notify("Не удалось сохранить текст"));
   }
 
-  function addSearchHistory(query) {
-    const value = query.trim();
-    if (!value) return;
-
-    state.history = [
-      value,
-      ...state.history.filter(item => item !== value)
-    ].slice(0, 15);
-
-    saveSettings();
+  function showQueue() {
+    $("#queuePanel")?.classList.remove("hidden");
+    renderQueue();
   }
 
-  // Клики по основным элементам
-  document.addEventListener("click", async event => {
+  // Обработка кнопок
+  document.addEventListener("click", event => {
     const actionButton = event.target.closest("[data-action]");
     const navButton = event.target.closest("[data-page]");
     const goButton = event.target.closest("[data-go]");
@@ -733,11 +679,10 @@
 
     if (actionButton) {
       const action = actionButton.dataset.action;
-      const row = actionButton.closest("[data-track-id]");
-      const id = row?.dataset.trackId;
+      const id = actionButton.closest("[data-track-id]")?.dataset.trackId;
 
       if (action === "add-files") {
-        $("#audioFileInput")?.click();
+        openAudioPicker();
         return;
       }
 
@@ -757,11 +702,8 @@
       }
 
       if (action === "select" && id) {
-        if (state.selected.has(id)) {
-          state.selected.delete(id);
-        } else {
-          state.selected.add(id);
-        }
+        if (state.selected.has(id)) state.selected.delete(id);
+        else state.selected.add(id);
 
         renderAll();
         return;
@@ -773,10 +715,7 @@
       state.version = versionButton.dataset.version;
 
       $$("#versionFilters button").forEach(button => {
-        button.classList.toggle(
-          "selected",
-          button === versionButton
-        );
+        button.classList.toggle("selected", button === versionButton);
       });
 
       renderAll();
@@ -788,17 +727,14 @@
       state.category = categoryButton.dataset.category;
 
       $$("#libraryFilters button").forEach(button => {
-        button.classList.toggle(
-          "active",
-          button === categoryButton
-        );
+        button.classList.toggle("active", button === categoryButton);
       });
 
       renderAll();
     }
   });
 
-  // Импорт аудио
+  // Файлы: разрешаем выбор сразу нескольких песен
   $("#audioFileInput")?.addEventListener("change", async event => {
     await importFiles(event.target.files);
     event.target.value = "";
@@ -810,23 +746,15 @@
     renderAll();
   });
 
-  $("#searchInput")?.addEventListener("change", event => {
-    addSearchHistory(event.target.value);
+  $("#sortSelect")?.addEventListener("change", event => {
+    state.sort = event.target.value;
+    renderAll();
   });
 
   $("#clearSearch")?.addEventListener("click", () => {
     $("#searchInput").value = "";
     state.search = "";
     renderAll();
-  });
-
-  $("#sortSelect")?.addEventListener("change", event => {
-    state.sort = event.target.value;
-    renderAll();
-  });
-
-  $("#downloadableOnly")?.addEventListener("change", () => {
-    notify("Локальные песни уже сохранены на устройстве");
   });
 
   // Медиатека
@@ -850,35 +778,33 @@
   // Очередь
   $("#openQueue")?.addEventListener("click", showQueue);
   $("#playerQueue")?.addEventListener("click", showQueue);
-  $("#closeQueue")?.addEventListener("click", closeQueue);
 
-  // Плеер
+  $("#closeQueue")?.addEventListener("click", () => {
+    $("#queuePanel")?.classList.add("hidden");
+  });
+
+  // Управление плеером
   $("#closePlayer")?.addEventListener("click", () => {
     $("#playerScreen")?.classList.add("hidden");
   });
 
-  $("#mainPlayButton")?.addEventListener("click", () => {
+  function togglePlayback() {
     if (!state.currentTrack) return;
 
     if (audio.paused) audio.play();
     else audio.pause();
 
     updatePlayButtons();
-  });
+  }
 
-  $("#miniPlay")?.addEventListener("click", () => {
-    if (!state.currentTrack) return;
+  $("#mainPlayButton")?.addEventListener("click", togglePlayback);
+  $("#miniPlay")?.addEventListener("click", togglePlayback);
 
-    if (audio.paused) audio.play();
-    else audio.pause();
-
-    updatePlayButtons();
-  });
-
-  $("#miniPrevious")?.addEventListener("click", previousTrack);
-  $("#miniNext")?.addEventListener("click", nextTrack);
   $("#previousButton")?.addEventListener("click", previousTrack);
+  $("#miniPrevious")?.addEventListener("click", previousTrack);
+
   $("#nextButton")?.addEventListener("click", nextTrack);
+  $("#miniNext")?.addEventListener("click", nextTrack);
 
   $("#hideMini")?.addEventListener("click", () => {
     $("#miniPlayer")?.classList.add("hidden");
@@ -886,7 +812,6 @@
 
   $("#miniPlayer")?.addEventListener("click", event => {
     if (event.target.closest("button")) return;
-
     $("#playerScreen")?.classList.remove("hidden");
   });
 
@@ -894,6 +819,7 @@
     state.shuffle = !state.shuffle;
     $("#shuffleButton").style.color =
       state.shuffle ? "var(--accent)" : "";
+
     notify(state.shuffle ? "Перемешивание включено" : "Перемешивание выключено");
   });
 
@@ -906,9 +832,11 @@
     $("#repeatButton").style.color =
       state.repeat ? "var(--accent)" : "";
 
-    notify(
-      ["Повтор выключен", "Повтор одной песни", "Повтор всей очереди"][state.repeat]
-    );
+    notify([
+      "Повтор выключен",
+      "Повтор одной песни",
+      "Повтор всей очереди"
+    ][state.repeat]);
   });
 
   $("#favoriteCurrent")?.addEventListener("click", () => {
@@ -924,13 +852,13 @@
   $("#saveLyrics")?.addEventListener("click", saveLyrics);
   $("#editTrack")?.addEventListener("click", editTrack);
 
-  // Прогресс и время
+  // Прогресс воспроизведения
   audio.addEventListener("timeupdate", () => {
     const progress = $("#progressBar");
 
     if (progress && Number.isFinite(audio.duration) && audio.duration > 0) {
       progress.value = String(
-        Math.round((audio.currentTime / audio.duration) * 1000)
+        Math.round(audio.currentTime / audio.duration * 1000)
       );
     }
 
@@ -944,10 +872,10 @@
   });
 
   $("#progressBar")?.addEventListener("input", event => {
-    if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
-
-    audio.currentTime =
-      (Number(event.target.value) / 1000) * audio.duration;
+    if (Number.isFinite(audio.duration) && audio.duration > 0) {
+      audio.currentTime =
+        Number(event.target.value) / 1000 * audio.duration;
+    }
   });
 
   audio.addEventListener("play", updatePlayButtons);
@@ -955,10 +883,9 @@
   audio.addEventListener("ended", nextTrack);
 
   audio.addEventListener("error", () => {
-    notify("Этот аудиоформат не удалось воспроизвести");
+    notify("Не удалось воспроизвести этот аудиофайл");
   });
 
-  // Запуск
   async function start() {
     loadSettings();
 
@@ -968,7 +895,7 @@
       notify("NEMFIL MUSIC готов");
     } catch (error) {
       console.error(error);
-      notify("Ошибка хранилища. Открой приложение в Safari");
+      notify("Ошибка хранилища. Открой сайт в Safari");
     }
 
     renderAll();
