@@ -99,10 +99,7 @@
             <option value="new">Сначала новые</option>
           </select>
 
-          <label class="filter-checkbox">
-            <input type="checkbox" id="downloadableOnly">
-            Можно скачать
-          </label>
+
         </div>
 
         <div class="section-heading">
@@ -112,8 +109,14 @@
 
         <div id="searchMessage" class="empty-state">
           <div class="empty-icon">⌕</div>
-          <h3>Что будем слушать?</h3>
-          <p>Введи название песни или исполнителя.</p>
+          <h3>Поиск по медиатеке</h3>
+          <p>Введи название песни или исполнителя из своей коллекции.</p>
+        </div>
+
+        <div id="searchNoResults" class="empty-state hidden">
+          <div class="empty-icon">⌕</div>
+          <h3>Ничего не найдено</h3>
+          <p>Попробуй изменить запрос или переключить фильтр версий.</p>
         </div>
 
         <div id="searchResults" class="track-list"></div>
