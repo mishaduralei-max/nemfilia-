@@ -9,6 +9,7 @@
   const DB_VERSION = 1;
   const STORE = "tracks";
   const YOUTUBE_API = "https://www.googleapis.com/youtube/v3";
+  const youtubeSearchCache = new Map();
 
   const state = {
     tracks: [],
@@ -192,6 +193,14 @@
       return;
     }
 
+    const cacheKey = cleanQuery.toLocaleLowerCase();
+    if (youtubeSearchCache.has(cacheKey)) {
+      state.onlineTracks = youtubeSearchCache.get(cacheKey);
+      state.onlineStatus = "Найдено на YouTube: " + state.onlineTracks.length + " видео. Обложки — миниатюры оригинальных видео.";
+      renderOnlineResults();
+      return;
+    }
+
     state.onlineStatus = "Ищем музыку на YouTube…";
     renderOnlineResults();
 
@@ -242,6 +251,7 @@
       });
 
       state.onlineTracks = [...unique.values()];
+      youtubeSearchCache.set(cacheKey, state.onlineTracks);
       state.onlineStatus = state.onlineTracks.length
         ? "Найдено на YouTube: " + state.onlineTracks.length + " видео. Обложки — миниатюры оригинальных видео."
         : "Ничего не найдено. Попробуй другое написание.";
@@ -1036,7 +1046,7 @@
 
     clearTimeout(onlineSearchTimer);
     const query = event.target.value;
-    onlineSearchTimer = setTimeout(() => searchYouTube(query), 450);
+    onlineSearchTimer = setTimeout(() => searchYouTube(query), 750);
   });
 
   $("#saveYouTubeKey")?.addEventListener("click", () => {
