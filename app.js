@@ -905,3 +905,15 @@
 
 })();
 
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js")
+      .then(() => {
+        console.log("NEMFIL MUSIC: офлайн-режим подключён");
+      })
+      .catch((error) => {
+        console.error("Ошибка Service Worker:", error);
+      });
+  });
+}
