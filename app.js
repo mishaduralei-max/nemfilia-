@@ -8,9 +8,13 @@
   const DB_NAME = "nemfil_music_database";
   const DB_VERSION = 1;
   const STORE = "tracks";
+  const AUDIUS_API = "https://discoveryprovider.audius.co/v1";
 
   const state = {
     tracks: [],
+    onlineTracks: [],
+    onlineStatus: "",
+    onlineRequest: 0,
     currentTrack: null,
     currentUrl: null,
     favorites: new Set(),
@@ -160,7 +164,66 @@
   }
 
   function getTrack(id) {
-    return state.tracks.find(track => track.id === id);
+    return state.tracks.find(track => track.id === id) ||
+      state.onlineTracks.find(track => track.id === id);
+  }
+
+  async function searchAudius(query) {
+    const requestId = ++state.onlineRequest;
+    const cleanQuery = query.trim();
+
+    if (cleanQuery.length < 2) {
+      state.onlineTracks = [];
+      state.onlineStatus = "";
+      renderOnlineResults();
+      return;
+    }
+
+    state.onlineStatus = "Ищем в интернет-каталоге…";
+    renderOnlineResults();
+
+    try {
+      const params = new URLSearchParams({
+        query: cleanQuery,
+        limit: "20",
+        sort_method: "relevant"
+      });
+      const response = await fetch(AUDIUS_API + "/tracks/search?" + params);
+      if (!response.ok) throw new Error("HTTP " + response.status);
+
+      const payload = await response.json();
+      if (requestId !== state.onlineRequest) return;
+
+      state.onlineTracks = (payload.data || [])
+        .filter(item => item && item.id && item.title)
+        .map(item => ({
+          id: "audius:" + item.id,
+          sourceId: item.id,
+          title: item.title,
+          artist: item.user?.name || "Неизвестный исполнитель",
+          artwork: item.artwork?.["150x150"] || item.artwork?.["480x480"] || "",
+          duration: item.duration || 0,
+          isRemote: true,
+          permalink: item.permalink || ""
+        }));
+
+      state.onlineStatus = state.onlineTracks.length
+        ? "Найдено в Audius: " + state.onlineTracks.length
+        : "В каталоге ничего не найдено. Попробуй другой запрос.";
+      renderOnlineResults();
+    } catch (error) {
+      if (requestId !== state.onlineRequest) return;
+      console.error("Audius search:", error);
+      state.onlineTracks = [];
+      state.onlineStatus = "Не удалось подключиться к каталогу. Проверь интернет и попробуй ещё раз.";
+      renderOnlineResults();
+    }
+  }
+
+  function renderOnlineResults() {
+    renderList($("#onlineResults"), state.onlineTracks);
+    const status = $("#onlineStatus");
+    if (status) status.textContent = state.onlineStatus;
   }
 
   function isRemix(track) {
@@ -284,7 +347,11 @@
   function trackRow(track) {
     return `
       <div class="track-row" data-track-id="${escapeHTML(track.id)}">
-        <div class="track-cover">♫</div>
+        <div class="track-cover">
+          ${track.artwork
+            ? `<img class="track-artwork" src="${escapeHTML(track.artwork)}" alt="" loading="lazy">`
+            : "♫"}
+        </div>
 
         <div class="track-info">
           <strong>${escapeHTML(track.title)}</strong>
@@ -296,11 +363,13 @@
         </button>
 
         ${
-          state.selectionMode
-            ? `<button data-action="select">
-                ${state.selected.has(track.id) ? "☑" : "□"}
-              </button>`
-            : `<button data-action="delete-one">⋯</button>`
+          track.isRemote
+            ? ""
+            : state.selectionMode
+              ? `<button data-action="select">
+                  ${state.selected.has(track.id) ? "☑" : "□"}
+                </button>`
+              : `<button data-action="delete-one">⋯</button>`
         }
 
         <button data-action="play">▶</button>
@@ -338,6 +407,7 @@
     const searchTracks = getSearchTracks();
     const visibleSearchTracks = searchTracks.slice(0, state.searchPageSize);
     renderList($("#searchResults"), visibleSearchTracks);
+    renderOnlineResults();
 
     const hasQuery = Boolean(state.search.trim());
     $("#searchMessage")?.classList.toggle("hidden", hasQuery);
@@ -603,11 +673,13 @@
     }
 
     state.currentTrack = track;
-    state.currentUrl = URL.createObjectURL(track.blob);
+    state.currentUrl = track.isRemote ? null : URL.createObjectURL(track.blob);
 
     state.queue = state.tracks.map(item => item.id);
 
-    audio.src = state.currentUrl;
+    audio.src = track.isRemote
+      ? AUDIUS_API + "/tracks/" + encodeURIComponent(track.sourceId) + "/stream"
+      : state.currentUrl;
     audio.load();
 
     if (progressBar) {
@@ -892,10 +964,16 @@
     event.target.value = "";
   });
 
+  let onlineSearchTimer = null;
+
   $("#searchInput")?.addEventListener("input", event => {
     state.search = event.target.value;
     state.searchPageSize = 20;
     renderAll();
+
+    clearTimeout(onlineSearchTimer);
+    const query = event.target.value;
+    onlineSearchTimer = setTimeout(() => searchAudius(query), 450);
   });
 
   $("#searchInput")?.addEventListener("keydown", event => {
