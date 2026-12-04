@@ -164,8 +164,35 @@
   }
 
   function isRemix(track) {
-    return /\b(remix|remaster|remastered|edit|mix|bootleg|мэшап|ремикс|ремастер)\b/i
-      .test(`${track.title} ${track.artist}`);
+    const text = normalizeText(`${track.title} ${track.artist}`);
+    const markers = new Set([
+      "remix", "remixes", "remaster", "remastered",
+      "edit", "mix", "bootleg", "mashup", "мэшап",
+      "ремикс", "ремиксы", "ремастер", "ремастеринґ"
+    ]);
+    return text.split(/\s+/).some(word => markers.has(word));
+  }
+
+  function parseTrackFilename(filename) {
+    const clean = String(filename || "")
+      .replace(/\.[^.]+$/, "")
+      .replace(/\s*\[[^\]]*\]\s*/g, " ")
+      .replace(/\s*\([^)]*\)\s*/g, " ")
+      .trim();
+
+    const separators = /\s+[-–—]\s+/;
+    const parts = clean.split(separators);
+
+    if (parts.length >= 2) {
+      const artist = parts.shift().trim();
+      const title = parts.join(" - ").trim();
+      if (artist && title) return { artist, title };
+    }
+
+    return {
+      artist: "Неизвестный исполнитель",
+      title: clean || "Без названия"
+    };
   }
 
   function normalizeText(value) {
@@ -403,10 +430,11 @@
 
     for (const file of list) {
       try {
+        const metadata = parseTrackFilename(file.name);
         const track = {
           id: makeId(),
-          title: file.name.replace(/\.[^.]+$/, ""),
-          artist: "Неизвестный исполнитель",
+          title: metadata.title,
+          artist: metadata.artist,
           blob: file,
           type: file.type || "audio/mpeg",
           size: file.size,
