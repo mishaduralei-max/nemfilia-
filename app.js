@@ -168,7 +168,7 @@
     const markers = new Set([
       "remix", "remixes", "remaster", "remastered",
       "edit", "mix", "bootleg", "mashup", "мэшап",
-      "ремикс", "ремиксы", "ремастер", "ремастеринґ"
+      "ремикс", "ремиксы", "ремастер"
     ]);
     return text.split(/\s+/).some(word => markers.has(word));
   }
@@ -176,8 +176,6 @@
   function parseTrackFilename(filename) {
     const clean = String(filename || "")
       .replace(/\.[^.]+$/, "")
-      .replace(/\s*\[[^\]]*\]\s*/g, " ")
-      .replace(/\s*\([^)]*\)\s*/g, " ")
       .trim();
 
     const separators = /\s+[-–—]\s+/;
