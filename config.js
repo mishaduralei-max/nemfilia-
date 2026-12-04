@@ -2,7 +2,7 @@
 window.NEMFIL_CONFIG = {
   // Название приложения
   appName: "NEMFIL MUSIC",
-  version: "2.2.0",
+  version: "2.3.0",
 
   // Настройки локальной библиотеки
   library: {
@@ -13,8 +13,8 @@ window.NEMFIL_CONFIG = {
     historyKey: "nemfil_music_history_v2"
   },
 
-  // Публичный каталог Audius для поиска и онлайн-воспроизведения.
-  searchEndpoint: "https://discoveryprovider.audius.co/v1",
+  // YouTube API key вводится в приложении и хранится локально на устройстве.
+  youtubeApiKey: "",
 
   // Настройки поиска
   search: {
