@@ -221,7 +221,10 @@
   }
 
   function renderOnlineResults() {
-    renderList($("#onlineResults"), state.onlineTracks);
+    let tracks = [...state.onlineTracks];
+    if (state.version === "original") tracks = tracks.filter(track => !isRemix(track));
+    else if (state.version === "remix") tracks = tracks.filter(isRemix);
+    renderList($("#onlineResults"), tracks);
     const status = $("#onlineStatus");
     if (status) status.textContent = state.onlineStatus;
   }
@@ -413,7 +416,7 @@
     $("#searchMessage")?.classList.toggle("hidden", hasQuery);
     $("#searchNoResults")?.classList.toggle(
       "hidden",
-      !hasQuery || searchTracks.length > 0
+      !hasQuery || searchTracks.length > 0 || state.onlineTracks.length > 0 || Boolean(state.onlineStatus)
     );
     $("#loadMore")?.classList.toggle(
       "hidden",
@@ -999,6 +1002,10 @@
   });
 
   $("#clearSearch")?.addEventListener("click", () => {
+    clearTimeout(onlineSearchTimer);
+    state.onlineRequest++;
+    state.onlineTracks = [];
+    state.onlineStatus = "";
     $("#searchInput").value = "";
     state.search = "";
     state.searchPageSize = 20;
