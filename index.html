@@ -32,67 +32,18 @@
 
       <!-- ГЛАВНАЯ -->
       <section class="page active" id="page-home">
-        <div class="home-intro">
-          <p class="eyebrow">NEMFIL MUSIC</p>
-          <h1>Твой звук.<br><span>Твой момент.</span></h1>
-          <p class="home-subtitle">Музыка, которую хочется включать снова.</p>
-        </div>
-
-        <div class="home-banner">
-          <div class="banner-orbit orbit-one"></div>
-          <div class="banner-orbit orbit-two"></div>
-          <div class="banner-content">
-            <span class="banner-label">YOUR SOUNDSPACE</span>
-            <h2>Включай<br>своё.</h2>
-            <p>Ищи любимых артистов и открывай новые треки.</p>
-            <button class="banner-action" data-go="search">Открыть поиск <span>↗</span></button>
-          </div>
-          <div class="banner-art"><span>N</span><i></i></div>
-        </div>
-
-        <div class="section-heading artist-heading">
-          <div><p class="eyebrow">БЫСТРЫЙ ДОСТУП</p><h2>Найти артиста</h2></div>
-        </div>
+        <div class="home-topline"><div><p class="eyebrow">NEMFIL MUSIC</p><h1>Главная</h1></div>
+          <button class="home-search-shortcut" data-go="search" aria-label="Открыть поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button></div>
+        <button class="home-feature" data-go="search"><span class="feature-kicker">МУЗЫКАЛЬНЫЙ КАТАЛОГ</span>
+          <span class="feature-title">Найди свой<br>следующий трек</span><span class="feature-bottom">Перейти к поиску <span aria-hidden="true">↗</span></span>
+          <span class="feature-disc" aria-hidden="true"><span>♫</span></span></button>
+        <div class="section-heading artist-heading"><div><p class="eyebrow">ТВОЙ ВЫБОР</p><h2>Популярные артисты</h2></div></div>
         <div class="artist-chips">
-          <button data-artist-search="Макс Корж">Макс Корж</button>
-          <button data-artist-search="Miyagi">Miyagi</button>
-          <button data-artist-search="Скриптонит">Скриптонит</button>
-          <button data-artist-search="Моргенштерн">Моргенштерн</button>
-          <button data-artist-search="TARGI">TARGI</button>
-          <button data-artist-search="Иван Золо">Иван Золо</button>
-          <button data-artist-search="Баста">Баста</button>
-          <button data-artist-search="Каспийский Груз">Каспийский Груз</button>
-          <button data-artist-search="HammAli & Navai">HammAli & Navai</button>
-          <button data-artist-search="Jah Khalib">Jah Khalib</button>
-          <button data-artist-search="ЛСП">ЛСП</button>
-          <button data-artist-search="Гуф">Гуф</button>
-          <button data-artist-search="Noize MC">Noize MC</button>
-          <button data-artist-search="Oxxxymiron">Oxxxymiron</button>
-          <button data-artist-search="Земфира">Земфира</button>
-          <button data-artist-search="Би-2">Би-2</button>
-          <button data-artist-search="Монеточка">Монеточка</button>
-          <button data-artist-search="Face">Face</button>
-          <button data-artist-search="Элджей">Элджей</button>
-          <button data-artist-search="Фараон">Фараон</button>
-        </div>
-
-        <div class="section-heading">
-          <h2>Недавно добавленные</h2>
-          <button class="text-button" data-go="library">Все</button>
-        </div>
-
+          <button data-artist-search="Макс Корж">Макс Корж</button><button data-artist-search="Miyagi">Miyagi</button><button data-artist-search="Скриптонит">Скриптонит</button><button data-artist-search="Моргенштерн">Моргенштерн</button><button data-artist-search="TARGI">TARGI</button><button data-artist-search="Иван Золо">Иван Золо</button><button data-artist-search="Баста">Баста</button><button data-artist-search="Каспийский Груз">Каспийский Груз</button><button data-artist-search="HammAli & Navai">HammAli & Navai</button><button data-artist-search="Jah Khalib">Jah Khalib</button><button data-artist-search="ЛСП">ЛСП</button><button data-artist-search="Гуф">Гуф</button><button data-artist-search="Noize MC">Noize MC</button><button data-artist-search="Oxxxymiron">Oxxxymiron</button><button data-artist-search="Земфира">Земфира</button><button data-artist-search="Би-2">Би-2</button><button data-artist-search="Монеточка">Монеточка</button><button data-artist-search="Face">Face</button><button data-artist-search="Элджей">Элджей</button><button data-artist-search="Фараон">Фараон</button>
+        </div><div class="section-heading"><h2>Недавно добавленные</h2><button class="text-button" data-go="library">Все</button></div>
         <div id="recentTracks" class="track-list"></div>
-
-        <div id="homeEmpty" class="empty-state">
-          <div class="empty-icon">♫</div>
-          <h3>Твоя коллекция ждёт</h3>
-          <p>Добавь первые песни и они появятся здесь.</p>
-          <button class="primary-button" data-action="add-files">
-            ＋ Добавить музыку
-          </button>
-        </div>
+        <div id="homeEmpty" class="empty-state"><div class="empty-icon">♫</div><h3>Твоя коллекция ждёт</h3><p>Добавь первые песни и они появятся здесь.</p><button class="primary-button" data-action="add-files">＋ Добавить музыку</button></div>
       </section>
-
       <!-- ПОИСК -->
       <section class="page" id="page-search">
         <p class="eyebrow">ПОИСК ПО КАТАЛОГУ</p>
@@ -243,22 +194,22 @@
     <!-- НИЖНЯЯ НАВИГАЦИЯ -->
     <nav class="bottom-navigation">
       <button class="nav-button active" data-page="home" aria-label="Главная">
-        <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span>
+        <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span>
         Главная
       </button>
 
       <button class="nav-button" data-page="search" aria-label="Поиск">
-        <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></span>
+        <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></span>
         Поиск
       </button>
 
       <button class="nav-button" data-page="library" aria-label="Медиатека">
-        <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m5 14V8m5 11V3m5 16v-9"/></svg></span>
+        <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m5 14V8m5 11V3m5 16v-9"/></svg></span>
         Медиатека
       </button>
 
       <button class="nav-button" data-page="profile" aria-label="Профиль">
-        <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+        <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
         Профиль
       </button>
     </nav>
