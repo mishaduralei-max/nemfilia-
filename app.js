@@ -1095,9 +1095,7 @@
 
   $("#closePlayer")?.addEventListener("click", () => {
     $("#playerScreen")?.classList.add("hidden");
-    $("#playerScreen")?.classList.remove("youtube-active");
-    const cover = $("#playerCover");
-    if (cover?.querySelector("iframe")) cover.textContent = "♫";
+
   });
 
   function togglePlayback() {
