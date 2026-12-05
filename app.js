@@ -8,8 +8,8 @@
   const DB_NAME = "nemfil_music_database";
   const DB_VERSION = 1;
   const STORE = "tracks";
-  const YOUTUBE_API = "https://www.googleapis.com/youtube/v3";
-  const youtubeSearchCache = new Map();
+  const JAMENDO_API = "https://api.jamendo.com/v3.0";
+  const jamendoSearchCache = new Map();
 
   const state = {
     tracks: [],
@@ -169,15 +169,15 @@
       state.onlineTracks.find(track => track.id === id);
   }
 
-  function getYouTubeApiKey() {
-    return localStorage.getItem("nemfil_youtube_api_key") ||
-      window.NEMFIL_CONFIG?.youtubeApiKey || "";
+  function getJamendoClientId() {
+    return localStorage.getItem("nemfil_jamendo_client_id") ||
+      window.NEMFIL_CONFIG?.jamendoClientId || "";
   }
 
-  async function searchYouTube(query) {
+  async function searchJamendo(query) {
     const requestId = ++state.onlineRequest;
     const cleanQuery = query.trim();
-    const apiKey = getYouTubeApiKey();
+    const clientId = getJamendoClientId();
 
     if (cleanQuery.length < 2) {
       state.onlineTracks = [];
@@ -186,81 +186,85 @@
       return;
     }
 
-    if (!apiKey) {
+    if (!clientId) {
       state.onlineTracks = [];
-      state.onlineStatus = "Для мирового поиска подключи YouTube Data API key — поле настройки ниже.";
+      state.onlineStatus = "Добавь бесплатный Jamendo Client ID в поле ниже.";
       renderOnlineResults();
       return;
     }
 
     const cacheKey = cleanQuery.toLocaleLowerCase();
-    if (youtubeSearchCache.has(cacheKey)) {
-      state.onlineTracks = youtubeSearchCache.get(cacheKey);
-      state.onlineStatus = "Найдено на YouTube: " + state.onlineTracks.length + " видео. Обложки — миниатюры оригинальных видео.";
+    if (jamendoSearchCache.has(cacheKey)) {
+      state.onlineTracks = jamendoSearchCache.get(cacheKey);
+      state.onlineStatus = "Найдено музыкальных треков: " + state.onlineTracks.length;
       renderOnlineResults();
       return;
     }
 
-    state.onlineStatus = "Ищем музыку на YouTube…";
+    state.onlineStatus = "Ищем треки в каталоге Jamendo…";
     renderOnlineResults();
 
     try {
       const params = new URLSearchParams({
-        part: "snippet",
-        type: "video",
-        videoEmbeddable: "true",
-        maxResults: "25",
-        q: cleanQuery,
-        key: apiKey
+        client_id: clientId,
+        format: "json",
+        search: cleanQuery,
+        type: "albumtrack",
+        limit: "50",
+        offset: "0",
+        order: "relevance",
+        imagesize: "300",
+        audioformat: "mp32",
+        include: "licenses"
       });
-      const response = await fetch(YOUTUBE_API + "/search?" + params);
-      if (!response.ok) {
-        const details = await response.json().catch(() => ({}));
-        const reason = details.error?.errors?.[0]?.reason || "";
-        if (response.status === 403 && reason === "quotaExceeded") {
-          throw new Error("Превышен дневной лимит YouTube API. Попробуй завтра.");
-        }
-        if (response.status === 403 || response.status === 400) {
-          throw new Error("YouTube API key недействителен или API не включён в Google Cloud.");
-        }
-        throw new Error("YouTube API вернул ошибку " + response.status);
-      }
+      const response = await fetch(JAMENDO_API + "/tracks/?" + params);
+      if (!response.ok) throw new Error("Jamendo API вернул ошибку " + response.status);
+
       const data = await response.json();
       if (requestId !== state.onlineRequest) return;
+      if (data.headers?.status !== "success") {
+        throw new Error(data.headers?.error_message || "Не удалось получить каталог Jamendo.");
+      }
 
       const unique = new Map();
-      (data.items || []).forEach(item => {
-        const videoId = item.id?.videoId;
-        const snippet = item.snippet;
-        if (!videoId || !snippet?.title) return;
-        const title = snippet.title.replace(/\s+/g, " ").trim();
-        const artist = snippet.channelTitle || "YouTube";
+      (data.results || []).forEach(item => {
+        const title = String(item.name || "").replace(/\s+/g, " ").trim();
+        const artist = String(item.artist_name || "").trim();
+        const albumCover = String(item.album_image || "").trim();
+        const streamUrl = String(item.audio || "").trim();
+        if (!item.id || !title || !artist || !albumCover || !streamUrl) return;
+
         const duplicateKey = normalizeText(title) + "|" + normalizeText(artist);
         if (unique.has(duplicateKey)) return;
+
         unique.set(duplicateKey, {
-          id: "youtube:" + videoId,
-          sourceId: videoId,
+          id: "jamendo:" + item.id,
+          sourceId: String(item.id),
           title,
           artist,
-          artwork: snippet.thumbnails?.high?.url || snippet.thumbnails?.medium?.url || snippet.thumbnails?.default?.url || "",
-          duration: 0,
+          album: String(item.album_name || ""),
+          artwork: albumCover,
+          audio: streamUrl,
+          duration: Number(item.duration) || 0,
           isRemote: true,
-          isYouTube: true,
-          permalink: "https://www.youtube.com/watch?v=" + videoId
+          isJamendo: true,
+          permalink: String(item.shareurl || ""),
+          albumId: String(item.album_id || ""),
+          license: item.license_ccurl || ""
         });
       });
 
       state.onlineTracks = [...unique.values()];
-      youtubeSearchCache.set(cacheKey, state.onlineTracks);
+      jamendoSearchCache.set(cacheKey, state.onlineTracks);
       state.onlineStatus = state.onlineTracks.length
-        ? "Найдено на YouTube: " + state.onlineTracks.length + " видео. Обложки — миниатюры оригинальных видео."
-        : "Ничего не найдено. Попробуй другое написание.";
+        ? "Найдено уникальных треков с альбомными обложками: " + state.onlineTracks.length
+        : "Подходящих треков с альбомными обложками не найдено. Попробуй другой запрос.";
       renderOnlineResults();
     } catch (error) {
       if (requestId !== state.onlineRequest) return;
-      console.error("YouTube search:", error);
+      console.error("Jamendo search:", error);
       state.onlineTracks = [];
-      state.onlineStatus = error.message || "Не удалось выполнить поиск YouTube.";
+      state.onlineStatus = error.message || "Не удалось выполнить поиск Jamendo.";
       renderOnlineResults();
     }
   }
@@ -685,7 +689,7 @@
 
     if (!mini) return;
 
-    mini.classList.toggle("hidden", !track || Boolean(track.isYouTube));
+    mini.classList.toggle("hidden", !track);
 
     if (track) {
       $("#miniTitle").textContent = track.title;
@@ -716,55 +720,37 @@
   function setCurrentTrack(track) {
     if (!track) return;
 
-    if (state.currentUrl) {
-      URL.revokeObjectURL(state.currentUrl);
-    }
+    if (state.currentUrl) URL.revokeObjectURL(state.currentUrl);
 
     state.currentTrack = track;
     state.currentUrl = track.isRemote ? null : URL.createObjectURL(track.blob);
-    state.queue = state.tracks.map(item => item.id);
+    state.queue = track.isRemote
+      ? state.onlineTracks.map(item => item.id)
+      : state.tracks.map(item => item.id);
 
-    const playerScreen = $("#playerScreen");
     const playerCover = $("#playerCover");
-    playerScreen?.classList.toggle("youtube-active", Boolean(track.isYouTube));
-
-    if (track.isYouTube) {
-      audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
-      if (playerCover) {
-        playerCover.innerHTML = '<iframe class="youtube-embed" title="YouTube music player" src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(track.sourceId) + '?autoplay=1&playsinline=1&rel=0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
-      }
-    } else {
-      if (playerCover) {
-        playerCover.textContent = "♫";
-        playerCover.style.backgroundImage = track.artwork ? 'url("' + track.artwork.replace(/"/g, "") + '")' : "";
-        playerCover.style.backgroundSize = "cover";
-        playerCover.style.backgroundPosition = "center";
-      }
-      audio.src = track.isRemote ? "" : state.currentUrl;
-      audio.load();
-      if (track.isRemote) {
-        notify("Этот онлайн-источник больше не используется. Найди трек на YouTube.");
-        return;
-      }
+    if (playerCover) {
+      playerCover.textContent = "♫";
+      playerCover.style.backgroundImage = track.artwork
+        ? 'url("' + track.artwork.replace(/"/g, "") + '")'
+        : "";
+      playerCover.style.backgroundSize = "cover";
+      playerCover.style.backgroundPosition = "center";
     }
+
+    audio.pause();
+    audio.src = track.isRemote ? track.audio : state.currentUrl;
+    audio.load();
 
     if (progressBar) {
       progressBar.value = "0";
       progressBar.disabled = true;
       progressBar.style.background = "#383838";
     }
-
     if ($("#currentTime")) $("#currentTime").textContent = "0:00";
     if ($("#duration")) $("#duration").textContent = "0:00";
 
-    if (!track.isYouTube) {
-      audio.play().catch(() => {
-        notify("Нажми воспроизведение ещё раз");
-      });
-    }
-
+    audio.play().catch(() => notify("Нажми воспроизведение ещё раз"));
     $("#playerScreen")?.classList.remove("hidden");
     renderAll();
   }
@@ -790,7 +776,8 @@
   }
 
   function nextTrack() {
-    if (!state.tracks.length) return;
+    const playlist = state.currentTrack?.isRemote ? state.onlineTracks : state.tracks;
+    if (!playlist.length) return;
 
     if (state.repeat === 1 && state.currentTrack) {
       audio.currentTime = 0;
@@ -798,22 +785,17 @@
       return;
     }
 
-    let index = state.tracks.findIndex(
-      track => track.id === state.currentTrack?.id
-    );
-
+    let index = playlist.findIndex(track => track.id === state.currentTrack?.id);
     if (state.shuffle) {
-      index = Math.floor(Math.random() * state.tracks.length);
+      index = Math.floor(Math.random() * playlist.length);
     } else {
       index++;
-
-      if (index >= state.tracks.length) {
+      if (index >= playlist.length) {
         if (state.repeat === 2) index = 0;
         else return;
       }
     }
-
-    setCurrentTrack(state.tracks[index]);
+    setCurrentTrack(playlist[index]);
   }
 
   function previousTrack() {
@@ -821,17 +803,12 @@
       audio.currentTime = 0;
       return;
     }
-
-    let index = state.tracks.findIndex(
-      track => track.id === state.currentTrack?.id
-    );
-
+    const playlist = state.currentTrack?.isRemote ? state.onlineTracks : state.tracks;
+    if (!playlist.length) return;
+    let index = playlist.findIndex(track => track.id === state.currentTrack?.id);
     index--;
-    if (index < 0) index = state.tracks.length - 1;
-
-    if (state.tracks[index]) {
-      setCurrentTrack(state.tracks[index]);
-    }
+    if (index < 0) index = playlist.length - 1;
+    if (playlist[index]) setCurrentTrack(playlist[index]);
   }
 
   async function removeTrack(id) {
@@ -1046,21 +1023,21 @@
 
     clearTimeout(onlineSearchTimer);
     const query = event.target.value;
-    onlineSearchTimer = setTimeout(() => searchYouTube(query), 750);
+    onlineSearchTimer = setTimeout(() => searchJamendo(query), 750);
   });
 
-  $("#saveYouTubeKey")?.addEventListener("click", () => {
-    const field = $("#youtubeApiKey");
+  $("#saveJamendoId")?.addEventListener("click", () => {
+    const field = $("#jamendoClientId");
     const value = field?.value.trim() || "";
     if (!value) {
-      localStorage.removeItem("nemfil_youtube_api_key");
-      notify("Ключ YouTube API удалён");
+      localStorage.removeItem("nemfil_jamendo_client_id");
+      notify("Jamendo Client ID удалён");
     } else {
-      localStorage.setItem("nemfil_youtube_api_key", value);
-      notify("Ключ YouTube API сохранён на этом устройстве");
+      localStorage.setItem("nemfil_jamendo_client_id", value);
+      notify("Jamendo Client ID сохранён на этом устройстве");
     }
     state.onlineRequest++;
-    if (state.search.trim().length >= 2) searchYouTube(state.search);
+    if (state.search.trim().length >= 2) searchJamendo(state.search);
   });
 
   $("#searchInput")?.addEventListener("keydown", event => {
@@ -1125,10 +1102,6 @@
 
   function togglePlayback() {
     if (!state.currentTrack) return;
-    if (state.currentTrack.isYouTube) {
-      notify("Управляй воспроизведением кнопками самого YouTube-плеера.");
-      return;
-    }
 
     if (audio.paused) {
       audio.play().catch(() => {
@@ -1250,8 +1223,8 @@
 
   async function start() {
     loadSettings();
-    const savedYouTubeKey = getYouTubeApiKey();
-    if ($("#youtubeApiKey") && savedYouTubeKey) $("#youtubeApiKey").value = savedYouTubeKey;
+    const savedJamendoId = getJamendoClientId();
+    if ($("#jamendoClientId") && savedJamendoId) $("#jamendoClientId").value = savedJamendoId;
 
     try {
       await openDatabase();
