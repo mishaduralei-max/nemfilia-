@@ -242,47 +242,57 @@
   </div>
 
   <!-- ПОЛНОЭКРАННЫЙ ПЛЕЕР -->
-  <section id="playerScreen" class="player-screen hidden">
+  <section id="playerScreen" class="player-screen hidden" aria-label="Музыкальный плеер">
     <div class="player-header">
-      <button id="closePlayer" class="icon-button">⌄</button>
-      <span>СЕЙЧАС ИГРАЕТ</span>
-      <button id="playerQueue" class="icon-button">☷</button>
+      <button id="closePlayer" class="player-header-button" aria-label="Свернуть плеер"><span class="chevron-down"></span></button>
+      <div class="player-header-title"><span class="player-header-kicker">NEMFIL MUSIC</span><strong>СЕЙЧАС ИГРАЕТ</strong></div>
+      <button id="playerQueue" class="player-header-button" aria-label="Очередь"><span class="queue-glyph">☷</span></button>
     </div>
 
-    <div class="player-cover" id="playerCover">♫</div>
-
-    <div class="player-song-info">
-      <div>
-        <h2 id="playerTitle">Название песни</h2>
-        <p id="playerArtist">Исполнитель</p>
+    <div class="player-main">
+      <div class="player-artwork-wrap">
+        <div class="player-artwork-glow"></div>
+        <div class="player-cover" id="playerCover">♫</div>
       </div>
-      <button id="favoriteCurrent" class="icon-button">♡</button>
-    </div>
 
-    <div class="progress-container">
-      <input id="progressBar" type="range" min="0" max="1000" value="0">
-      <div class="time-labels">
-        <span id="currentTime">0:00</span>
-        <span id="duration">0:00</span>
+      <div class="player-song-info">
+        <div class="player-song-copy">
+          <h2 id="playerTitle">Название песни</h2>
+          <p id="playerArtist">Исполнитель</p>
+        </div>
+        <button id="favoriteCurrent" class="player-favorite" aria-label="В избранное">♡</button>
       </div>
-    </div>
 
-    <div class="player-controls">
-      <button id="shuffleButton">⤨</button>
-      <button id="previousButton">|◀</button>
-      <button id="mainPlayButton" class="main-play-button">▶</button>
-      <button id="nextButton">▶|</button>
-      <button id="repeatButton">↻</button>
-    </div>
+      <div class="player-source-row">
+        <span class="player-source-dot"></span>
+        <span id="playerSourceLabel">ТВОЯ МУЗЫКА</span>
+      </div>
 
-    <div class="player-extra-controls">
-      <button id="lyricsButton" class="secondary-button">Текст песни</button>
-      <button id="editTrack" class="secondary-button">Изменить</button>
-    </div>
+      <div class="progress-container">
+        <input id="progressBar" type="range" min="0" max="1000" value="0" aria-label="Позиция воспроизведения">
+        <div class="time-labels">
+          <span id="currentTime">0:00</span>
+          <span id="duration">0:00</span>
+        </div>
+      </div>
 
-    <div id="lyricsPanel" class="lyrics-panel hidden">
-      <textarea id="lyricsText" placeholder="Текст песни..."></textarea>
-      <button id="saveLyrics" class="primary-button">Сохранить текст</button>
+      <div class="player-controls">
+        <button id="shuffleButton" class="player-side-control" aria-label="Перемешать"><span class="shuffle-glyph">⤨</span></button>
+        <button id="previousButton" class="player-skip-button" aria-label="Предыдущий трек"><span class="skip-back-glyph">|◀</span></button>
+        <button id="mainPlayButton" class="main-play-button" aria-label="Пауза или воспроизведение"><span class="play-glyph">▶</span></button>
+        <button id="nextButton" class="player-skip-button" aria-label="Следующий трек"><span class="skip-forward-glyph">▶|</span></button>
+        <button id="repeatButton" class="player-side-control" aria-label="Повтор"><span class="repeat-glyph">↻</span></button>
+      </div>
+
+      <div class="player-bottom-actions">
+        <button id="lyricsButton" class="player-action-card"><span class="player-action-icon">≡</span><span><b>Текст песни</b><small>Открыть текст</small></span><span class="player-action-arrow">›</span></button>
+        <button id="editTrack" class="player-action-card"><span class="player-action-icon">✎</span><span><b>Информация</b><small>Изменить данные</small></span><span class="player-action-arrow">›</span></button>
+      </div>
+
+      <div id="lyricsPanel" class="lyrics-panel hidden">
+        <textarea id="lyricsText" placeholder="Текст песни..."></textarea>
+        <button id="saveLyrics" class="primary-button">Сохранить текст</button>
+      </div>
     </div>
   </section>
 
@@ -308,6 +318,6 @@
   <div id="toast" class="toast hidden"></div>
 
   <script src="./config.js"></script>
-  <script src="./app.js?v=audius-full-playback-1"></script>
+  <script src="./app.js?v=player-redesign-1"></script>
 </body>
 </html>
