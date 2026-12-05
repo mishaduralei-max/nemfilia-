@@ -358,51 +358,11 @@
   }
 
   async function requestCatalog(url) {
-    // Apple официально требует JSONP callback для кросс-доменных запросов.
-    // Поэтому сначала используем динамический script, а fetch оставляем резервом.
-    const jsonpRequest = () => new Promise((resolve, reject) => {
-      const callbackName = "nemfilCatalog_" +
-        Date.now().toString(36) + "_" +
-        Math.random().toString(36).slice(2, 9);
-      const script = document.createElement("script");
-      let settled = false;
-      const cleanup = () => {
-        clearTimeout(timeout);
-        script.remove();
-        try { delete window[callbackName]; }
-        catch { window[callbackName] = undefined; }
-      };
-      const finish = (error, data) => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        if (error) reject(error);
-        else resolve(data);
-      };
-      const timeout = setTimeout(
-        () => finish(new Error("JSONP timeout")),
-        10000
-      );
-      window[callbackName] = data => {
-        if (!data || !Array.isArray(data.results)) {
-          finish(new Error("invalid catalog response"));
-        } else {
-          finish(null, data);
-        }
-      };
-      script.onerror = () => finish(new Error("Apple catalog script failed"));
-      script.src = url + "&callback=" + encodeURIComponent(callbackName);
-      document.head.appendChild(script);
-    });
-
-    try {
-      return await jsonpRequest();
-    } catch (jsonpError) {
-      // Резерв: прямой JSON-запрос, если загрузка JSONP запрещена браузером.
+    const readJSON = async (requestURL, label) => {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 9000);
+      const timeout = setTimeout(() => controller.abort(), 14000);
       try {
-        const response = await fetch(url, {
+        const response = await fetch(requestURL, {
           method: "GET",
           mode: "cors",
           credentials: "omit",
@@ -410,20 +370,42 @@
           signal: controller.signal,
           headers: { "Accept": "application/json" }
         });
-        if (!response.ok) throw new Error("HTTP " + response.status);
+        if (!response.ok) {
+          const proxyCode = response.headers.get("X-Cors-Error");
+          throw new Error(label + " HTTP " + response.status +
+            (proxyCode ? " (" + proxyCode + ")" : ""));
+        }
         const data = await response.json();
         if (!data || !Array.isArray(data.results)) {
-          throw new Error("invalid catalog response");
+          throw new Error(label + ": неверный ответ каталога");
         }
         return data;
-      } catch (fetchError) {
-        throw new Error(
-          "JSONP: " + jsonpError.message + "; fetch: " +
-          (fetchError.name === "AbortError" ? "timeout" : fetchError.message)
-        );
+      } catch (error) {
+        if (error.name === "AbortError") {
+          throw new Error(label + ": превышено время ожидания");
+        }
+        throw error;
       } finally {
         clearTimeout(timeout);
       }
+    };
+
+    let proxyError;
+    try {
+      // Сначала обращаемся к Apple через публичный GET-шлюз:
+      // это помогает, если сеть или DNS на устройстве не открывает домен Apple.
+      return await readJSON("https://proxy.cors.dev/" + url, "Шлюз каталога");
+    } catch (error) {
+      proxyError = error;
+    }
+
+    try {
+      return await readJSON(url, "Apple");
+    } catch (directError) {
+      throw new Error(
+        String(proxyError.message || proxyError).slice(0, 75) +
+        "; " + String(directError.message || directError).slice(0, 75)
+      );
     }
   }
 
