@@ -25,7 +25,13 @@
     repeat: 0,
     shuffle: false,
     profile: { name: "Слушатель" },
-    history: []
+    history: [],
+    catalogTracks: [],
+    catalogRequest: 0,
+    catalogTimer: null,
+    activePage: "home",
+    touchStartX: 0,
+    touchStartY: 0
   };
 
   const audio = $("#audioPlayer");
@@ -282,6 +288,7 @@
   }
 
   function trackRow(track) {
+    const remote = Boolean(track.remote);
     return `
       <div class="track-row" data-track-id="${escapeHTML(track.id)}">
         <div class="track-cover">
@@ -289,21 +296,15 @@
             ? `<img class="track-artwork" src="${escapeHTML(track.artwork)}" alt="" loading="lazy">`
             : "♫"}
         </div>
-
         <div class="track-info">
           <strong>${escapeHTML(track.title)}</strong>
-          <span>${escapeHTML(track.artist)}</span>
+          <span>${escapeHTML(track.artist)}${remote ? " · каталог" : ""}</span>
         </div>
-
-        <button data-action="favorite">
-          ${state.favorites.has(track.id) ? "♥" : "♡"}
-        </button>
-
-        ${state.selectionMode
+        <button data-action="favorite" aria-label="В избранное">${state.favorites.has(track.id) ? "♥" : "♡"}</button>
+        ${!remote && state.selectionMode
           ? `<button data-action="select">${state.selected.has(track.id) ? "☑" : "□"}</button>`
-          : `<button data-action="delete-one">⋯</button>`}
-
-        <button data-action="play">▶</button>
+          : !remote ? `<button data-action="delete-one" aria-label="Удалить">⋯</button>` : ""}
+        <button data-action="play" aria-label="Слушать">${remote ? "▷" : "▶"}</button>
       </div>
     `;
   }
@@ -312,6 +313,72 @@
     if (element) {
       element.innerHTML = tracks.map(trackRow).join("");
     }
+  }
+
+  function renderCatalog() {
+    const list = $("#catalogResults");
+    if (!list) return;
+    list.innerHTML = state.catalogTracks.map(trackRow).join("");
+    $("#catalogHeading")?.classList.toggle("hidden", !state.catalogTracks.length);
+    $("#catalogCount").textContent = state.catalogTracks.length ? String(state.catalogTracks.length) : "";
+  }
+
+  async function searchCatalog(query) {
+    const requestId = ++state.catalogRequest;
+    const status = $("#catalogStatus");
+    if (!query.trim()) {
+      state.catalogTracks = [];
+      renderCatalog();
+      status?.classList.add("hidden");
+      return;
+    }
+    status?.classList.remove("hidden");
+    status.textContent = "Ищем в музыкальном каталоге…";
+    try {
+      const url = "https://itunes.apple.com/search?term=" +
+        encodeURIComponent(query.trim()) +
+        "&entity=song&country=ru&limit=35&media=music";
+      const response = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error("catalog request failed");
+      const data = await response.json();
+      if (requestId !== state.catalogRequest) return;
+      const seen = new Set();
+      state.catalogTracks = (data.results || []).filter(item => {
+        if (!item.trackId || !item.trackName || !item.artistName) return false;
+        const key = String(item.trackId);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).map(item => ({
+        id: "catalog-" + item.trackId,
+        title: item.trackName,
+        artist: item.artistName,
+        artwork: item.artworkUrl100 ? item.artworkUrl100.replace("100x100bb", "600x600bb") : "",
+        previewUrl: item.previewUrl || "",
+        trackUrl: item.trackViewUrl || "",
+        album: item.collectionName || "",
+        remote: true,
+        addedAt: 0
+      }));
+      renderCatalog();
+      status.textContent = state.catalogTracks.length
+        ? "Предпрослушивание доступно у части релизов. Полные версии открываются на странице правообладателя."
+        : "Ничего не найдено. Попробуй другое написание артиста или названия.";
+      if (state.catalogTracks.length) {
+        state.history = [query.trim(), ...state.history.filter(item => item !== query.trim())].slice(0, 12);
+        saveSettings();
+      }
+    } catch (error) {
+      if (requestId !== state.catalogRequest) return;
+      state.catalogTracks = [];
+      renderCatalog();
+      status.textContent = "Каталог временно недоступен. Проверь интернет и попробуй ещё раз.";
+    }
+  }
+
+  function scheduleCatalogSearch(query) {
+    clearTimeout(state.catalogTimer);
+    state.catalogTimer = setTimeout(() => searchCatalog(query), 380);
   }
 
   function renderAll() {
@@ -338,13 +405,12 @@
     const searchTracks = getSearchTracks();
     const visibleSearchTracks = searchTracks.slice(0, state.searchPageSize);
     renderList($("#searchResults"), visibleSearchTracks);
+    renderCatalog();
 
     const hasQuery = Boolean(state.search.trim());
     $("#searchMessage")?.classList.toggle("hidden", hasQuery);
-    $("#searchNoResults")?.classList.toggle(
-      "hidden",
-      !hasQuery || searchTracks.length > 0
-    );
+    if (!hasQuery) { state.catalogTracks = []; renderCatalog(); $("#catalogStatus")?.classList.add("hidden"); }
+    $("#searchNoResults")?.classList.add("hidden");
     $("#loadMore")?.classList.toggle(
       "hidden",
       searchTracks.length <= visibleSearchTracks.length
@@ -458,11 +524,22 @@
   }
 
   function openPage(page) {
-    $$(".page").forEach(element => {
+    const order = ["home", "search", "library", "profile"];
+    const previousIndex = order.indexOf(state.activePage);
+    const nextIndex = order.indexOf(page);
+    const direction = nextIndex >= previousIndex ? "next" : "prev";
+    state.activePage = page;
+    $(".page").forEach(element => {
       element.classList.toggle(
         "active",
         element.id === `page-${page}`
       );
+      if (element.id === `page-${page}`) {
+        element.dataset.direction = direction;
+        element.classList.remove("page-enter");
+        void element.offsetWidth;
+        element.classList.add("page-enter");
+      }
     });
 
     $$(".nav-button").forEach(button => {
@@ -598,11 +675,11 @@
   function setCurrentTrack(track) {
     if (!track) return;
 
-    if (state.currentUrl) URL.revokeObjectURL(state.currentUrl);
+    if (state.currentUrl && state.currentUrl.startsWith("blob:")) URL.revokeObjectURL(state.currentUrl);
 
     state.currentTrack = track;
-    state.currentUrl = URL.createObjectURL(track.blob);
-    state.queue = state.tracks.map(item => item.id);
+    state.currentUrl = track.remote ? track.previewUrl : URL.createObjectURL(track.blob);
+    state.queue = track.remote ? [track.id] : state.tracks.map(item => item.id);
 
     const playerCover = $("#playerCover");
     if (playerCover) {
@@ -615,7 +692,7 @@
     }
 
     audio.pause();
-    audio.src = state.currentUrl;
+    audio.src = state.currentUrl || "";
     audio.load();
 
     if (progressBar) {
@@ -626,7 +703,13 @@
     if ($("#currentTime")) $("#currentTime").textContent = "0:00";
     if ($("#duration")) $("#duration").textContent = "0:00";
 
-    audio.play().catch(() => notify("Нажми воспроизведение ещё раз"));
+    if (track.remote && !track.previewUrl) {
+      audio.removeAttribute("src");
+      notify("Для этой песни нет открытого предпрослушивания. Открой релиз в каталоге.");
+      if (track.trackUrl) window.open(track.trackUrl, "_blank", "noopener");
+    } else {
+      audio.play().catch(() => notify("Не удалось запустить предпрослушивание"));
+    }
     $("#playerScreen")?.classList.remove("hidden");
     renderAll();
   }
@@ -652,7 +735,7 @@
   }
 
   function nextTrack() {
-    const playlist = state.tracks;
+    const playlist = state.currentTrack?.remote ? state.catalogTracks : state.tracks;
     if (!playlist.length) return;
 
     if (state.repeat === 1 && state.currentTrack) {
@@ -679,7 +762,7 @@
       audio.currentTime = 0;
       return;
     }
-    const playlist = state.tracks;
+    const playlist = state.currentTrack?.remote ? state.catalogTracks : state.tracks;
     if (!playlist.length) return;
     let index = playlist.findIndex(track => track.id === state.currentTrack?.id);
     index--;
@@ -705,7 +788,7 @@
       audio.removeAttribute("src");
       audio.load();
 
-      if (state.currentUrl) URL.revokeObjectURL(state.currentUrl);
+      if (state.currentUrl && state.currentUrl.startsWith("blob:")) URL.revokeObjectURL(state.currentUrl);
 
       state.currentUrl = null;
       state.currentTrack = null;
@@ -810,10 +893,44 @@
     renderQueue();
   }
 
+  const pageOrder = ["home", "search", "library", "profile"];
+  document.addEventListener("touchstart", event => {
+    const target = event.target;
+    if (target.closest("input, textarea, select, button, .artist-chips, .library-categories, .segmented-control, .player-screen, .queue-panel")) return;
+    const touch = event.changedTouches[0];
+    state.touchStartX = touch.clientX;
+    state.touchStartY = touch.clientY;
+  }, { passive: true });
+
+  document.addEventListener("touchend", event => {
+    if (!state.touchStartX && !state.touchStartY) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - state.touchStartX;
+    const dy = touch.clientY - state.touchStartY;
+    state.touchStartX = 0;
+    state.touchStartY = 0;
+    if (Math.abs(dx) < 65 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+    const current = pageOrder.indexOf(state.activePage);
+    const next = current + (dx < 0 ? 1 : -1);
+    if (next >= 0 && next < pageOrder.length) openPage(pageOrder[next]);
+  }, { passive: true });
+
   document.addEventListener("click", event => {
     const actionButton = event.target.closest("[data-action]");
     const navButton = event.target.closest("[data-page]");
     const goButton = event.target.closest("[data-go]");
+    const artistButton = event.target.closest("[data-artist-search]");
+
+    if (artistButton) {
+      const query = artistButton.dataset.artistSearch;
+      openPage("search");
+      $("#searchInput").value = query;
+      state.search = query;
+      state.searchPageSize = 20;
+      renderAll();
+      scheduleCatalogSearch(query);
+      return;
+    }
 
     if (navButton) {
       openPage(navButton.dataset.page);
@@ -835,7 +952,14 @@
       }
 
       if (action === "play" && id) {
-        playTrack(id);
+        const remoteTrack = state.catalogTracks.find(track => track.id === id);
+        if (remoteTrack && !remoteTrack.previewUrl) {
+          if (remoteTrack.trackUrl) window.open(remoteTrack.trackUrl, "_blank", "noopener");
+          else notify("У этого релиза нет открытого предпрослушивания");
+          return;
+        }
+        if (remoteTrack) playTrack(id);
+        else playTrack(id);
         return;
       }
 
@@ -891,7 +1015,7 @@
     state.search = event.target.value;
     state.searchPageSize = 20;
     renderAll();
-
+    scheduleCatalogSearch(state.search);
   });
 
   $("#searchInput")?.addEventListener("keydown", event => {
