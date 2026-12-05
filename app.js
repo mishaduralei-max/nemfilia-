@@ -8,14 +8,9 @@
   const DB_NAME = "nemfil_music_database";
   const DB_VERSION = 1;
   const STORE = "tracks";
-  const JAMENDO_API = "https://api.jamendo.com/v3.0";
-  const jamendoSearchCache = new Map();
 
   const state = {
     tracks: [],
-    onlineTracks: [],
-    onlineStatus: "",
-    onlineRequest: 0,
     currentTrack: null,
     currentUrl: null,
     favorites: new Set(),
@@ -165,161 +160,7 @@
   }
 
   function getTrack(id) {
-    return state.tracks.find(track => track.id === id) ||
-      state.onlineTracks.find(track => track.id === id);
-  }
-
-  function getJamendoClientId() {
-    return localStorage.getItem("nemfil_jamendo_client_id") ||
-      window.NEMFIL_CONFIG?.jamendoClientId || "";
-  }
-
-  async function searchJamendo(query) {
-    const requestId = ++state.onlineRequest;
-    const cleanQuery = query.trim();
-    const clientId = getJamendoClientId();
-
-    if (cleanQuery.length < 2) {
-      state.onlineTracks = [];
-      state.onlineStatus = "";
-      renderOnlineResults();
-      return;
-    }
-
-    if (!clientId) {
-      state.onlineTracks = [];
-      state.onlineStatus = "Добавь бесплатный Jamendo Client ID в поле ниже.";
-      renderOnlineResults();
-      return;
-    }
-
-    const cacheKey = cleanQuery.toLocaleLowerCase();
-    if (jamendoSearchCache.has(cacheKey)) {
-      state.onlineTracks = jamendoSearchCache.get(cacheKey);
-      state.onlineStatus = "Найдено музыкальных треков: " + state.onlineTracks.length;
-      renderOnlineResults();
-      return;
-    }
-
-    state.onlineStatus = "Ищем треки в каталоге Jamendo…";
-    renderOnlineResults();
-
-    try {
-      const params = new URLSearchParams({
-        client_id: clientId,
-        format: "json",
-        search: cleanQuery,
-        type: "albumtrack",
-        limit: "50",
-        offset: "0",
-        order: "relevance",
-        imagesize: "300",
-        audioformat: "mp32",
-        include: "licenses"
-      });
-      const response = await fetch(JAMENDO_API + "/tracks/?" + params);
-      if (!response.ok) throw new Error("Jamendo API вернул ошибку " + response.status);
-
-      const data = await response.json();
-      if (requestId !== state.onlineRequest) return;
-      if (data.headers?.status !== "success") {
-        throw new Error(data.headers?.error_message || "Не удалось получить каталог Jamendo.");
-      }
-
-      // Показываем только артистов, которые указали страну из СНГ в профиле Jamendo.
-      const cisCountries = [
-        "RUS", "UKR", "KAZ", "BLR", "UZB", "KGZ",
-        "TJK", "ARM", "AZE", "MDA", "TKM"
-      ];
-      const artistIds = [...new Set(
-        (data.results || [])
-          .map(item => String(item.artist_id || ""))
-          .filter(Boolean)
-      )];
-
-      let cisArtistIds = new Set();
-      if (artistIds.length) {
-        const locationParams = new URLSearchParams({
-          client_id: clientId,
-          format: "json",
-          id: artistIds.join(" "),
-          location_country: cisCountries.join(" "),
-          haslocation: "true",
-          limit: "200"
-        });
-        const locationResponse = await fetch(
-          JAMENDO_API + "/artists/locations/?" + locationParams
-        );
-        if (!locationResponse.ok) {
-          throw new Error("Не удалось проверить страны исполнителей (" + locationResponse.status + ").");
-        }
-        const locationData = await locationResponse.json();
-        if (locationData.headers?.status !== "success") {
-          throw new Error(locationData.headers?.error_message || "Не удалось проверить страны исполнителей.");
-        }
-
-        cisArtistIds = new Set(
-          (locationData.results || [])
-            .filter(artist => (artist.locations || []).some(
-              location => cisCountries.includes(String(location.country || "").toUpperCase())
-            ))
-            .map(artist => String(artist.id))
-        );
-      }
-
-      const unique = new Map();
-      (data.results || []).forEach(item => {
-        const title = String(item.name || "").replace(/\\s+/g, " ").trim();
-        const artist = String(item.artist_name || "").trim();
-        const artistId = String(item.artist_id || "");
-        const albumCover = String(item.album_image || "").trim();
-        const streamUrl = String(item.audio || "").trim();
-        if (!item.id || !artistId || !cisArtistIds.has(artistId) ||
-            !title || !artist || !albumCover || !streamUrl) return;
-
-        const duplicateKey = normalizeText(title) + "|" + normalizeText(artist);
-        if (unique.has(duplicateKey)) return;
-
-        unique.set(duplicateKey, {
-          id: "jamendo:" + item.id,
-          sourceId: String(item.id),
-          title,
-          artist,
-          artistId,
-          album: String(item.album_name || ""),
-          artwork: albumCover,
-          audio: streamUrl,
-          duration: Number(item.duration) || 0,
-          isRemote: true,
-          isJamendo: true,
-          permalink: String(item.shareurl || ""),
-          albumId: String(item.album_id || ""),
-          license: item.license_ccurl || ""
-        });
-      });
-
-      state.onlineTracks = [...unique.values()];
-      jamendoSearchCache.set(cacheKey, state.onlineTracks);
-      state.onlineStatus = state.onlineTracks.length
-        ? "Найдено треков исполнителей из СНГ: " + state.onlineTracks.length
-        : "В каталоге Jamendo не найдено подходящих треков исполнителей из СНГ. Попробуй другой запрос.";
-      renderOnlineResults();
-    } catch (error) {
-      if (requestId !== state.onlineRequest) return;
-      console.error("Jamendo search:", error);
-      state.onlineTracks = [];
-      state.onlineStatus = error.message || "Не удалось выполнить поиск Jamendo.";
-      renderOnlineResults();
-    }
-  }
-
-  function renderOnlineResults() {
-    let tracks = [...state.onlineTracks];
-    if (state.version === "original") tracks = tracks.filter(track => !isRemix(track));
-    else if (state.version === "remix") tracks = tracks.filter(isRemix);
-    renderList($("#onlineResults"), tracks);
-    const status = $("#onlineStatus");
-    if (status) status.textContent = state.onlineStatus;
+    return state.tracks.find(track => track.id === id);
   }
 
   function isRemix(track) {
@@ -452,22 +293,15 @@
         <div class="track-info">
           <strong>${escapeHTML(track.title)}</strong>
           <span>${escapeHTML(track.artist)}</span>
-          ${track.isJamendo && track.permalink ? `<a class="track-source-link" href="${escapeHTML(track.permalink)}" target="_blank" rel="noopener noreferrer">Jamendo · страница трека</a>` : ""}
         </div>
 
         <button data-action="favorite">
           ${state.favorites.has(track.id) ? "♥" : "♡"}
         </button>
 
-        ${
-          track.isRemote
-            ? ""
-            : state.selectionMode
-              ? `<button data-action="select">
-                  ${state.selected.has(track.id) ? "☑" : "□"}
-                </button>`
-              : `<button data-action="delete-one">⋯</button>`
-        }
+        ${state.selectionMode
+          ? `<button data-action="select">${state.selected.has(track.id) ? "☑" : "□"}</button>`
+          : `<button data-action="delete-one">⋯</button>`}
 
         <button data-action="play">▶</button>
       </div>
@@ -504,13 +338,12 @@
     const searchTracks = getSearchTracks();
     const visibleSearchTracks = searchTracks.slice(0, state.searchPageSize);
     renderList($("#searchResults"), visibleSearchTracks);
-    renderOnlineResults();
 
     const hasQuery = Boolean(state.search.trim());
     $("#searchMessage")?.classList.toggle("hidden", hasQuery);
     $("#searchNoResults")?.classList.toggle(
       "hidden",
-      !hasQuery || searchTracks.length > 0 || state.onlineTracks.length > 0 || Boolean(state.onlineStatus)
+      !hasQuery || searchTracks.length > 0
     );
     $("#loadMore")?.classList.toggle(
       "hidden",
@@ -768,10 +601,8 @@
     if (state.currentUrl) URL.revokeObjectURL(state.currentUrl);
 
     state.currentTrack = track;
-    state.currentUrl = track.isRemote ? null : URL.createObjectURL(track.blob);
-    state.queue = track.isRemote
-      ? state.onlineTracks.map(item => item.id)
-      : state.tracks.map(item => item.id);
+    state.currentUrl = URL.createObjectURL(track.blob);
+    state.queue = state.tracks.map(item => item.id);
 
     const playerCover = $("#playerCover");
     if (playerCover) {
@@ -784,7 +615,7 @@
     }
 
     audio.pause();
-    audio.src = track.isRemote ? track.audio : state.currentUrl;
+    audio.src = state.currentUrl;
     audio.load();
 
     if (progressBar) {
@@ -821,7 +652,7 @@
   }
 
   function nextTrack() {
-    const playlist = state.currentTrack?.isRemote ? state.onlineTracks : state.tracks;
+    const playlist = state.tracks;
     if (!playlist.length) return;
 
     if (state.repeat === 1 && state.currentTrack) {
@@ -848,7 +679,7 @@
       audio.currentTime = 0;
       return;
     }
-    const playlist = state.currentTrack?.isRemote ? state.onlineTracks : state.tracks;
+    const playlist = state.tracks;
     if (!playlist.length) return;
     let index = playlist.findIndex(track => track.id === state.currentTrack?.id);
     index--;
@@ -1056,33 +887,11 @@
     event.target.value = "";
   });
 
-  let onlineSearchTimer = null;
-
   $("#searchInput")?.addEventListener("input", event => {
     state.search = event.target.value;
     state.searchPageSize = 20;
-    state.onlineRequest++;
-    state.onlineTracks = [];
-    state.onlineStatus = event.target.value.trim().length >= 2 ? "Подготовка поиска…" : "";
     renderAll();
 
-    clearTimeout(onlineSearchTimer);
-    const query = event.target.value;
-    onlineSearchTimer = setTimeout(() => searchJamendo(query), 750);
-  });
-
-  $("#saveJamendoId")?.addEventListener("click", () => {
-    const field = $("#jamendoClientId");
-    const value = field?.value.trim() || "";
-    if (!value) {
-      localStorage.removeItem("nemfil_jamendo_client_id");
-      notify("Jamendo Client ID удалён");
-    } else {
-      localStorage.setItem("nemfil_jamendo_client_id", value);
-      notify("Jamendo Client ID сохранён на этом устройстве");
-    }
-    state.onlineRequest++;
-    if (state.search.trim().length >= 2) searchJamendo(state.search);
   });
 
   $("#searchInput")?.addEventListener("keydown", event => {
@@ -1105,10 +914,6 @@
   });
 
   $("#clearSearch")?.addEventListener("click", () => {
-    clearTimeout(onlineSearchTimer);
-    state.onlineRequest++;
-    state.onlineTracks = [];
-    state.onlineStatus = "";
     $("#searchInput").value = "";
     state.search = "";
     state.searchPageSize = 20;
@@ -1266,9 +1071,6 @@
 
   async function start() {
     loadSettings();
-    const savedJamendoId = getJamendoClientId();
-    if ($("#jamendoClientId") && savedJamendoId) $("#jamendoClientId").value = savedJamendoId;
-
     try {
       await openDatabase();
       await loadTracks();
