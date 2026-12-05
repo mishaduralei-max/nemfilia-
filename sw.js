@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "nemfil-music-v2-6";
+const CACHE_NAME = "nemfil-music-v2-7";
 
 const APP_FILES = [
   "./",
