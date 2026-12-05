@@ -423,6 +423,7 @@
     const requestId = ++state.catalogRequest;
     const status = $("#catalogStatus");
     const cleanQuery = query.trim();
+
     if (!cleanQuery) {
       state.catalogTracks = [];
       state.catalogArtists = [];
@@ -431,89 +432,117 @@
       status?.classList.add("hidden");
       return;
     }
+
     status?.classList.remove("hidden");
-    status.textContent = "Ищем треки, исполнителей и альбомы…";
-    const storefronts = ["ru", "nl", "us"];
-    const entities = state.catalogType === "all"
-      ? ["song", "musicArtist", "album"]
-      : [({tracks:"song",artists:"musicArtist",albums:"album"})[state.catalogType] || "song"];
-    async function fetchEntity(entity) {
-      const cacheKey = cleanQuery.toLocaleLowerCase("ru") + "::" + entity;
-      if (state.catalogCache[cacheKey]) return state.catalogCache[cacheKey];
-      let lastError;
-      for (const storefront of storefronts) {
+    if (status) status.textContent = "Ищем в музыкальном каталоге…";
+
+    // Один запрос на один поисковый ввод: Apple ограничивает частоту запросов.
+    // В режиме «Всё» ищем песни, а артистов и альбомы собираем из этих результатов.
+    const entity = state.catalogType === "artists"
+      ? "musicArtist"
+      : state.catalogType === "albums"
+        ? "album"
+        : "song";
+    const cacheKey = cleanQuery.toLocaleLowerCase("ru") + "::" + entity;
+
+    try {
+      let results = state.catalogCache[cacheKey];
+      if (!results) {
         const url = "https://itunes.apple.com/search?term=" +
           encodeURIComponent(cleanQuery) +
           "&entity=" + encodeURIComponent(entity) +
-          "&country=" + storefront + "&limit=200&media=music";
-        try {
-          const data = await requestCatalog(url);
-          const results = data.results || [];
-          if (results.length) {
-            state.catalogCache[cacheKey] = results;
-            return results;
-          }
-        } catch (error) { lastError = error; }
+          "&limit=50&media=music";
+        const data = await requestCatalog(url);
+        results = Array.isArray(data.results) ? data.results : [];
+        state.catalogCache[cacheKey] = results;
       }
-      if (lastError) throw lastError;
-      state.catalogCache[cacheKey] = [];
-      return [];
-    }
-    try {
-      const settled = await Promise.allSettled(entities.map(fetchEntity));
+
       if (requestId !== state.catalogRequest) return;
-      if (settled.every(item => item.status === "rejected")) throw settled[0].reason;
-      const byEntity = Object.fromEntries(entities.map((entity,index)=>[
-        entity,
-        settled[index].status === "fulfilled" ? settled[index].value : []
-      ]));
-      const unique = (items,keyFn) => {
+
+      const unique = (items, keyFn) => {
         const seen = new Set();
         return items.filter(item => {
           const key = keyFn(item);
-          if (!key || seen.has(key)) return false;
+          if (key == null || key === "" || seen.has(key)) return false;
           seen.add(key);
           return true;
         });
       };
-      state.catalogTracks = unique(byEntity.song || [], item => item.trackId)
+
+      const songResults = entity === "song" ? results : [];
+      state.catalogTracks = unique(songResults, item => item.trackId)
         .filter(item => item.trackName && item.artistName)
         .map(item => ({
           id: "catalog-" + item.trackId,
           title: item.trackName,
           artist: item.artistName,
-          artwork: item.artworkUrl100 ? item.artworkUrl100.replace("100x100bb", "600x600bb") : "",
+          artwork: item.artworkUrl100
+            ? item.artworkUrl100.replace("100x100bb", "600x600bb")
+            : "",
           trackUrl: item.trackViewUrl || "",
           previewUrl: item.previewUrl || "",
           album: item.collectionName || "",
           remote: true,
           addedAt: 0
         }));
-      state.catalogArtists = unique(byEntity.musicArtist || [], item => item.artistId)
-        .filter(item => item.artistName);
-      state.catalogAlbums = unique(byEntity.album || [], item => item.collectionId)
-        .filter(item => item.collectionName && item.artistName);
+
+      if (entity === "musicArtist") {
+        state.catalogArtists = unique(results, item => item.artistId)
+          .filter(item => item.artistName);
+        state.catalogAlbums = [];
+      } else if (entity === "album") {
+        state.catalogArtists = [];
+        state.catalogAlbums = unique(results, item => item.collectionId)
+          .filter(item => item.collectionName && item.artistName);
+      } else {
+        state.catalogArtists = unique(songResults, item => item.artistId)
+          .filter(item => item.artistName)
+          .map(item => ({
+            artistId: item.artistId,
+            artistName: item.artistName,
+            primaryGenreName: item.primaryGenreName || "Исполнитель"
+          }));
+        state.catalogAlbums = unique(songResults, item => item.collectionId)
+          .filter(item => item.collectionName && item.artistName)
+          .map(item => ({
+            collectionId: item.collectionId,
+            collectionName: item.collectionName,
+            artistName: item.artistName,
+            trackCount: item.trackCount,
+            artworkUrl100: item.artworkUrl100,
+            collectionViewUrl: item.collectionViewUrl
+          }));
+      }
+
       renderCatalog();
-      const total = state.catalogTracks.length + state.catalogArtists.length + state.catalogAlbums.length;
-      status.textContent = total
-        ? `Найдено: ${state.catalogTracks.length} треков, ${state.catalogArtists.length} исполнителей, ${state.catalogAlbums.length} альбомов. Доступность прослушивания зависит от конкретного релиза.`
-        : "Ничего не найдено. Попробуй другое написание.";
+      const total = state.catalogTracks.length +
+        state.catalogArtists.length + state.catalogAlbums.length;
+
+      if (status) {
+        status.textContent = total
+          ? `Найдено: ${state.catalogTracks.length} треков, ${state.catalogArtists.length} исполнителей, ${state.catalogAlbums.length} альбомов. Доступность предпрослушивания зависит от релиза.`
+          : "Ничего не найдено. Попробуй другое написание.";
+      }
+
       if (total) {
         state.history = [cleanQuery, ...state.history.filter(item => item !== cleanQuery)].slice(0, 12);
         saveSettings();
       }
     } catch (error) {
       if (requestId !== state.catalogRequest) return;
+      console.error("NEMFIL catalog search:", error);
       state.catalogTracks = [];
       state.catalogArtists = [];
       state.catalogAlbums = [];
       renderCatalog();
-      status.textContent = "Каталог временно недоступен. Проверь интернет и попробуй ещё раз.";
+      if (status) {
+        status.textContent = "Не удалось связаться с музыкальным каталогом. Попробуй ещё раз чуть позже.";
+      }
     }
   }
   function scheduleCatalogSearch(query) {
     clearTimeout(state.catalogTimer);
-    state.catalogTimer = setTimeout(() => searchCatalog(query), 600);
+    state.catalogTimer = setTimeout(() => searchCatalog(query), 900);
   }
 
   function renderAll() {
