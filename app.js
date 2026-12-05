@@ -26,6 +26,7 @@
     shuffle: false,
     profile: { name: "Слушатель" },
     history: [],
+    catalogCache: {},
     catalogTracks: [],
     catalogRequest: 0,
     catalogTimer: null,
@@ -304,7 +305,7 @@
         ${!remote && state.selectionMode
           ? `<button data-action="select">${state.selected.has(track.id) ? "☑" : "□"}</button>`
           : !remote ? `<button data-action="delete-one" aria-label="Удалить">⋯</button>` : ""}
-        <button data-action="play" aria-label="Слушать">${remote ? "▷" : "▶"}</button>
+        <button data-action="play" aria-label="${remote ? "Открыть релиз" : "Слушать"}">${remote ? "↗" : "▶"}</button>
       </div>
     `;
   }
@@ -335,12 +336,22 @@
     status?.classList.remove("hidden");
     status.textContent = "Ищем в музыкальном каталоге…";
     try {
-      const url = "https://itunes.apple.com/search?term=" +
-        encodeURIComponent(query.trim()) +
-        "&entity=song&country=ru&limit=35&media=music";
-      const response = await fetch(url, { headers: { Accept: "application/json" } });
-      if (!response.ok) throw new Error("catalog request failed");
-      const data = await response.json();
+      const cacheKey = query.trim().toLocaleLowerCase("ru");
+      let data = state.catalogCache[cacheKey];
+      if (!data) {
+        const storefronts = ["ru", "nl", "us"];
+        for (const storefront of storefronts) {
+          const url = "https://itunes.apple.com/search?term=" +
+            encodeURIComponent(query.trim()) +
+            "&entity=song&country=" + storefront + "&limit=35&media=music";
+          const response = await fetch(url, { headers: { Accept: "application/json" } });
+          if (!response.ok) continue;
+          data = await response.json();
+          if ((data.results || []).length) break;
+        }
+        if (!data) throw new Error("catalog request failed");
+        state.catalogCache[cacheKey] = data;
+      }
       if (requestId !== state.catalogRequest) return;
       const seen = new Set();
       state.catalogTracks = (data.results || []).filter(item => {
@@ -354,7 +365,6 @@
         title: item.trackName,
         artist: item.artistName,
         artwork: item.artworkUrl100 ? item.artworkUrl100.replace("100x100bb", "600x600bb") : "",
-        previewUrl: item.previewUrl || "",
         trackUrl: item.trackViewUrl || "",
         album: item.collectionName || "",
         remote: true,
@@ -362,7 +372,7 @@
       }));
       renderCatalog();
       status.textContent = state.catalogTracks.length
-        ? "Предпрослушивание доступно у части релизов. Полные версии открываются на странице правообладателя."
+        ? "Каталог показывает официальные релизы и обложки. Полное воспроизведение открывается у правообладателя — без подмены песен короткими фрагментами."
         : "Ничего не найдено. Попробуй другое написание артиста или названия.";
       if (state.catalogTracks.length) {
         state.history = [query.trim(), ...state.history.filter(item => item !== query.trim())].slice(0, 12);
@@ -675,11 +685,15 @@
   function setCurrentTrack(track) {
     if (!track) return;
 
+    if (track.remote) {
+      if (track.trackUrl) window.open(track.trackUrl, "_blank", "noopener");
+      return;
+    }
     if (state.currentUrl && state.currentUrl.startsWith("blob:")) URL.revokeObjectURL(state.currentUrl);
 
     state.currentTrack = track;
-    state.currentUrl = track.remote ? track.previewUrl : URL.createObjectURL(track.blob);
-    state.queue = track.remote ? [track.id] : state.tracks.map(item => item.id);
+    state.currentUrl = URL.createObjectURL(track.blob);
+    state.queue = state.tracks.map(item => item.id);
 
     const playerCover = $("#playerCover");
     if (playerCover) {
@@ -703,13 +717,7 @@
     if ($("#currentTime")) $("#currentTime").textContent = "0:00";
     if ($("#duration")) $("#duration").textContent = "0:00";
 
-    if (track.remote && !track.previewUrl) {
-      audio.removeAttribute("src");
-      notify("Для этой песни нет открытого предпрослушивания. Открой релиз в каталоге.");
-      if (track.trackUrl) window.open(track.trackUrl, "_blank", "noopener");
-    } else {
-      audio.play().catch(() => notify("Не удалось запустить предпрослушивание"));
-    }
+    audio.play().catch(() => notify("Не удалось запустить воспроизведение"));
     $("#playerScreen")?.classList.remove("hidden");
     renderAll();
   }
@@ -735,7 +743,7 @@
   }
 
   function nextTrack() {
-    const playlist = state.currentTrack?.remote ? state.catalogTracks : state.tracks;
+    const playlist = state.tracks;
     if (!playlist.length) return;
 
     if (state.repeat === 1 && state.currentTrack) {
@@ -953,13 +961,12 @@
 
       if (action === "play" && id) {
         const remoteTrack = state.catalogTracks.find(track => track.id === id);
-        if (remoteTrack && !remoteTrack.previewUrl) {
+        if (remoteTrack) {
           if (remoteTrack.trackUrl) window.open(remoteTrack.trackUrl, "_blank", "noopener");
-          else notify("У этого релиза нет открытого предпрослушивания");
+          else notify("Ссылка на релиз недоступна");
           return;
         }
-        if (remoteTrack) playTrack(id);
-        else playTrack(id);
+        playTrack(id);
         return;
       }
 
