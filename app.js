@@ -358,54 +358,28 @@
   }
 
   async function requestCatalog(url) {
-    const readJSON = async (requestURL, label) => {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 14000);
-      try {
-        const response = await fetch(requestURL, {
-          method: "GET",
-          mode: "cors",
-          credentials: "omit",
-          cache: "no-store",
-          signal: controller.signal,
-          headers: { "Accept": "application/json" }
-        });
-        if (!response.ok) {
-          const proxyCode = response.headers.get("X-Cors-Error");
-          throw new Error(label + " HTTP " + response.status +
-            (proxyCode ? " (" + proxyCode + ")" : ""));
-        }
-        const data = await response.json();
-        if (!data || !Array.isArray(data.results)) {
-          throw new Error(label + ": неверный ответ каталога");
-        }
-        return data;
-      } catch (error) {
-        if (error.name === "AbortError") {
-          throw new Error(label + ": превышено время ожидания");
-        }
-        throw error;
-      } finally {
-        clearTimeout(timeout);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(url, {
+        method: "GET",
+        mode: "cors",
+        credentials: "omit",
+        cache: "no-store",
+        signal: controller.signal,
+        headers: { "Accept": "application/json" }
+      });
+      if (!response.ok) {
+        throw new Error("MusicBrainz HTTP " + response.status);
       }
-    };
-
-    let proxyError;
-    try {
-      // Сначала обращаемся к Apple через публичный GET-шлюз:
-      // это помогает, если сеть или DNS на устройстве не открывает домен Apple.
-      return await readJSON("https://proxy.cors.dev/" + url, "Шлюз каталога");
+      return await response.json();
     } catch (error) {
-      proxyError = error;
-    }
-
-    try {
-      return await readJSON(url, "Apple");
-    } catch (directError) {
-      throw new Error(
-        String(proxyError.message || proxyError).slice(0, 75) +
-        "; " + String(directError.message || directError).slice(0, 75)
-      );
+      if (error.name === "AbortError") {
+        throw new Error("MusicBrainz: превышено время ожидания");
+      }
+      throw error;
+    } finally {
+      clearTimeout(timeout);
     }
   }
 
@@ -424,27 +398,25 @@
     }
 
     status?.classList.remove("hidden");
-    if (status) status.textContent = "Ищем в музыкальном каталоге…";
+    if (status) status.textContent = "Ищем в MusicBrainz…";
 
-    // Один запрос на один поисковый ввод: Apple ограничивает частоту запросов.
-    // В режиме «Всё» ищем песни, а артистов и альбомы собираем из этих результатов.
     const entity = state.catalogType === "artists"
-      ? "musicArtist"
+      ? "artist"
       : state.catalogType === "albums"
-        ? "album"
-        : "song";
-    const cacheKey = cleanQuery.toLocaleLowerCase("ru") + "::" + entity;
+        ? "release-group"
+        : "recording";
+    const cacheKey = cleanQuery.toLocaleLowerCase("ru") + "::mb::" + entity;
 
     try {
-      let results = state.catalogCache[cacheKey];
-      if (!results) {
-        const url = "https://itunes.apple.com/search?term=" +
-          encodeURIComponent(cleanQuery) +
-          "&entity=" + encodeURIComponent(entity) +
-          "&limit=50&media=music";
-        const data = await requestCatalog(url);
-        results = Array.isArray(data.results) ? data.results : [];
-        state.catalogCache[cacheKey] = results;
+      let payload = state.catalogCache[cacheKey];
+      if (!payload) {
+        const endpoint = entity === "artist" ? "artist" :
+          entity === "release-group" ? "release-group" : "recording";
+        const url = "https://musicbrainz.org/ws/2/" + endpoint +
+          "/?query=" + encodeURIComponent(cleanQuery) +
+          "&fmt=json&limit=50";
+        payload = await requestCatalog(url);
+        state.catalogCache[cacheKey] = payload;
       }
 
       if (requestId !== state.catalogRequest) return;
@@ -453,80 +425,95 @@
         const seen = new Set();
         return items.filter(item => {
           const key = keyFn(item);
-          if (key == null || key === "" || seen.has(key)) return false;
+          if (!key || seen.has(key)) return false;
           seen.add(key);
           return true;
         });
       };
+      const creditName = credit => (credit || [])
+        .filter(part => typeof part === "object" && part.name)
+        .map(part => part.name + (part.joinphrase || ""))
+        .join("").trim() || "Неизвестный исполнитель";
 
-      const songResults = entity === "song" ? results : [];
-      state.catalogTracks = unique(songResults, item => item.trackId)
-        .filter(item => item.trackName && item.artistName)
-        .map(item => ({
-          id: "catalog-" + item.trackId,
-          title: item.trackName,
-          artist: item.artistName,
-          artwork: item.artworkUrl100
-            ? item.artworkUrl100.replace("100x100bb", "600x600bb")
-            : "",
-          trackUrl: item.trackViewUrl || "",
-          previewUrl: item.previewUrl || "",
-          album: item.collectionName || "",
-          remote: true,
-          addedAt: 0
-        }));
-
-      if (entity === "musicArtist") {
-        state.catalogArtists = unique(results, item => item.artistId)
-          .filter(item => item.artistName);
+      const recordings = payload.recordings || [];
+      if (entity === "artist") {
+        state.catalogTracks = [];
         state.catalogAlbums = [];
-      } else if (entity === "album") {
+        state.catalogArtists = (payload.artists || []).map(item => ({
+          artistId: item.id,
+          artistName: item.name,
+          primaryGenreName: [item.type, item.country].filter(Boolean).join(" · ") || "Исполнитель"
+        }));
+      } else if (entity === "release-group") {
+        state.catalogTracks = [];
         state.catalogArtists = [];
-        state.catalogAlbums = unique(results, item => item.collectionId)
-          .filter(item => item.collectionName && item.artistName);
+        state.catalogAlbums = (payload["release-groups"] || []).map(item => ({
+          collectionId: item.id,
+          collectionName: item.title,
+          artistName: creditName(item["artist-credit"]),
+          trackCount: "—",
+          artworkUrl100: "",
+          collectionViewUrl: "https://musicbrainz.org/release-group/" + item.id
+        }));
       } else {
-        state.catalogArtists = unique(songResults, item => item.artistId)
-          .filter(item => item.artistName)
+        state.catalogTracks = unique(recordings, item => item.id)
+          .filter(item => item.title)
           .map(item => ({
-            artistId: item.artistId,
-            artistName: item.artistName,
-            primaryGenreName: item.primaryGenreName || "Исполнитель"
+            id: "catalog-" + item.id,
+            title: item.title,
+            artist: creditName(item["artist-credit"]),
+            artwork: "",
+            trackUrl: "https://musicbrainz.org/recording/" + item.id,
+            previewUrl: "",
+            album: item.releases?.[0]?.title || "",
+            remote: true,
+            addedAt: 0
           }));
-        state.catalogAlbums = unique(songResults, item => item.collectionId)
-          .filter(item => item.collectionName && item.artistName)
-          .map(item => ({
-            collectionId: item.collectionId,
-            collectionName: item.collectionName,
-            artistName: item.artistName,
-            trackCount: item.trackCount,
-            artworkUrl100: item.artworkUrl100,
-            collectionViewUrl: item.collectionViewUrl
-          }));
+
+        state.catalogArtists = unique(recordings.flatMap(item =>
+          (item["artist-credit"] || [])
+            .filter(part => typeof part === "object" && part.id && part.name)
+            .map(part => ({
+              artistId: part.id,
+              artistName: part.name,
+              primaryGenreName: "Исполнитель"
+            }))
+        ), item => item.artistId);
+
+        state.catalogAlbums = unique(recordings.flatMap(item =>
+          (item.releases || []).map(release => ({
+            collectionId: release.id,
+            collectionName: release.title,
+            artistName: creditName(item["artist-credit"]),
+            trackCount: "—",
+            artworkUrl100: "",
+            collectionViewUrl: "https://musicbrainz.org/release/" + release.id
+          }))
+        ), item => item.collectionId);
       }
 
       renderCatalog();
       const total = state.catalogTracks.length +
         state.catalogArtists.length + state.catalogAlbums.length;
-
       if (status) {
         status.textContent = total
-          ? `Найдено: ${state.catalogTracks.length} треков, ${state.catalogArtists.length} исполнителей, ${state.catalogAlbums.length} альбомов. Доступность предпрослушивания зависит от релиза.`
+          ? `MusicBrainz: найдено ${state.catalogTracks.length} записей, ${state.catalogArtists.length} исполнителей, ${state.catalogAlbums.length} альбомов. Ссылки открывают страницы каталога; аудиопредпрослушивание не предоставляется.`
           : "Ничего не найдено. Попробуй другое написание.";
       }
-
       if (total) {
         state.history = [cleanQuery, ...state.history.filter(item => item !== cleanQuery)].slice(0, 12);
         saveSettings();
       }
     } catch (error) {
       if (requestId !== state.catalogRequest) return;
-      console.error("NEMFIL catalog search:", error);
+      console.error("NEMFIL MusicBrainz search:", error);
       state.catalogTracks = [];
       state.catalogArtists = [];
       state.catalogAlbums = [];
       renderCatalog();
       if (status) {
-        status.textContent = "Каталог не ответил: " + String(error?.message || "ошибка сети").slice(0, 110);
+        status.textContent = "MusicBrainz не ответил: " +
+          String(error?.message || "ошибка сети").slice(0, 110);
       }
     }
   }
