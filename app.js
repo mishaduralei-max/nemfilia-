@@ -358,9 +358,47 @@
   }
 
   async function requestCatalog(url) {
-    // Основной путь: обычный JSON-запрос. На некоторых версиях Safari
-    // JSONP-скрипты Apple могут блокироваться настройками приватности.
+    // Apple официально требует JSONP callback для кросс-доменных запросов.
+    // Поэтому сначала используем динамический script, а fetch оставляем резервом.
+    const jsonpRequest = () => new Promise((resolve, reject) => {
+      const callbackName = "nemfilCatalog_" +
+        Date.now().toString(36) + "_" +
+        Math.random().toString(36).slice(2, 9);
+      const script = document.createElement("script");
+      let settled = false;
+      const cleanup = () => {
+        clearTimeout(timeout);
+        script.remove();
+        try { delete window[callbackName]; }
+        catch { window[callbackName] = undefined; }
+      };
+      const finish = (error, data) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (error) reject(error);
+        else resolve(data);
+      };
+      const timeout = setTimeout(
+        () => finish(new Error("JSONP timeout")),
+        10000
+      );
+      window[callbackName] = data => {
+        if (!data || !Array.isArray(data.results)) {
+          finish(new Error("invalid catalog response"));
+        } else {
+          finish(null, data);
+        }
+      };
+      script.onerror = () => finish(new Error("Apple catalog script failed"));
+      script.src = url + "&callback=" + encodeURIComponent(callbackName);
+      document.head.appendChild(script);
+    });
+
     try {
+      return await jsonpRequest();
+    } catch (jsonpError) {
+      // Резерв: прямой JSON-запрос, если загрузка JSONP запрещена браузером.
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 9000);
       try {
@@ -372,50 +410,20 @@
           signal: controller.signal,
           headers: { "Accept": "application/json" }
         });
-        if (!response.ok) throw new Error("catalog http " + response.status);
+        if (!response.ok) throw new Error("HTTP " + response.status);
         const data = await response.json();
         if (!data || !Array.isArray(data.results)) {
           throw new Error("invalid catalog response");
         }
         return data;
+      } catch (fetchError) {
+        throw new Error(
+          "JSONP: " + jsonpError.message + "; fetch: " +
+          (fetchError.name === "AbortError" ? "timeout" : fetchError.message)
+        );
       } finally {
         clearTimeout(timeout);
       }
-    } catch (fetchError) {
-      // Резервный путь: JSONP, если браузер не разрешил CORS-запрос.
-      return await new Promise((resolve, reject) => {
-        const callbackName = "nemfilCatalog_" +
-          Date.now().toString(36) + "_" +
-          Math.random().toString(36).slice(2, 9);
-        const script = document.createElement("script");
-        let settled = false;
-        const cleanup = () => {
-          clearTimeout(timeout);
-          script.remove();
-          try { delete window[callbackName]; }
-          catch { window[callbackName] = undefined; }
-        };
-        const finish = (error, data) => {
-          if (settled) return;
-          settled = true;
-          cleanup();
-          if (error) reject(error);
-          else resolve(data);
-        };
-        const timeout = setTimeout(() => {
-          finish(fetchError || new Error("catalog timeout"));
-        }, 9000);
-        window[callbackName] = data => {
-          if (!data || !Array.isArray(data.results)) {
-            finish(new Error("invalid catalog response"));
-          } else {
-            finish(null, data);
-          }
-        };
-        script.onerror = () => finish(fetchError || new Error("catalog script failed"));
-        script.src = url + "&callback=" + encodeURIComponent(callbackName);
-        document.head.appendChild(script);
-      });
     }
   }
 
@@ -536,7 +544,7 @@
       state.catalogAlbums = [];
       renderCatalog();
       if (status) {
-        status.textContent = "Не удалось связаться с музыкальным каталогом. Попробуй ещё раз чуть позже.";
+        status.textContent = "Каталог не ответил: " + String(error?.message || "ошибка сети").slice(0, 110);
       }
     }
   }
