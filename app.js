@@ -400,10 +400,13 @@
     const endpoint = mode === "artists" ? "/search/artist" : mode === "albums" ? "/search/album" : "/search";
     const cacheKey = cleanQuery.toLocaleLowerCase("ru") + "::deezer::" + mode;
     try {
-      let payload = state.catalogCache[cacheKey];
+      const cached = state.catalogCache[cacheKey];
+      let payload = cached && Date.now() - cached.savedAt < 8 * 60 * 1000
+        ? cached.data
+        : null;
       if (!payload) {
         payload = await requestDeezer(endpoint + "?q=" + encodeURIComponent(cleanQuery) + "&limit=50");
-        state.catalogCache[cacheKey] = payload;
+        state.catalogCache[cacheKey] = { data: payload, savedAt: Date.now() };
       }
       if (requestId !== state.catalogRequest) return;
       const items = payload.data || [];
