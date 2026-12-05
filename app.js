@@ -709,7 +709,8 @@
     }
 
     if ($("#mainPlayButton")) {
-      $("#mainPlayButton").textContent = playing ? "Ⅱ" : "▶";
+      $("#mainPlayButton").innerHTML = playing ? '<span class="pause-glyph">Ⅱ</span>' : '<span class="play-glyph">▶</span>';
+      $("#mainPlayButton").setAttribute("aria-label", playing ? "Пауза" : "Воспроизвести");
     }
   }
 
@@ -841,13 +842,21 @@
       : state.tracks.map(item => item.id);
 
     const playerCover = $("#playerCover");
-    if (playerCover) {
-      playerCover.textContent = "♫";
-      playerCover.style.backgroundImage = track.artwork
+    const miniCover = $("#miniCover");
+    [playerCover, miniCover].forEach(cover => {
+      if (!cover) return;
+      cover.textContent = "♫";
+      cover.style.backgroundImage = track.artwork
         ? 'url("' + track.artwork.replace(/"/g, "") + '")'
         : "";
-      playerCover.style.backgroundSize = "cover";
-      playerCover.style.backgroundPosition = "center";
+      cover.style.backgroundSize = "cover";
+      cover.style.backgroundPosition = "center";
+    });
+    const sourceLabel = $("#playerSourceLabel");
+    if (sourceLabel) {
+      sourceLabel.textContent = track.remote
+        ? (track.fullLength ? "ПОЛНАЯ ВЕРСИЯ · AUDIUS" : "ПРЕДПРОСЛУШИВАНИЕ · DEEZER")
+        : "ТВОЯ МУЗЫКА";
     }
 
     audio.pause();
@@ -1222,16 +1231,57 @@
   });
 
   $("#openQueue")?.addEventListener("click", showQueue);
-  $("#playerQueue")?.addEventListener("click", showQueue);
+
 
   $("#closeQueue")?.addEventListener("click", () => {
     $("#queuePanel")?.classList.add("hidden");
   });
 
-  $("#closePlayer")?.addEventListener("click", () => {
-    $("#playerScreen")?.classList.add("hidden");
 
-  });
+
+  // Player controls use one capture-phase router so the full-screen layer
+  // cannot swallow taps on iOS Safari.
+  document.addEventListener("click", event => {
+    const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+    const button = target?.closest("#closePlayer,#playerQueue,#mainPlayButton,#miniPlay,#previousButton,#miniPrevious,#nextButton,#miniNext,#shuffleButton,#repeatButton,#lyricsButton");
+    if (!button) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    switch (button.id) {
+      case "closePlayer":
+        $("#playerScreen")?.classList.add("hidden");
+        break;
+      case "playerQueue":
+        showQueue();
+        break;
+      case "mainPlayButton":
+      case "miniPlay":
+        togglePlayback();
+        break;
+      case "previousButton":
+      case "miniPrevious":
+        previousTrack();
+        break;
+      case "nextButton":
+      case "miniNext":
+        nextTrack();
+        break;
+      case "shuffleButton":
+        state.shuffle = !state.shuffle;
+        button.classList.toggle("is-active", state.shuffle);
+        notify(state.shuffle ? "Перемешивание включено" : "Перемешивание выключено");
+        break;
+      case "repeatButton":
+        state.repeat = (state.repeat + 1) % 3;
+        button.classList.toggle("is-active", state.repeat > 0);
+        button.innerHTML = state.repeat === 1 ? '<span class="repeat-glyph">↻¹</span>' : '<span class="repeat-glyph">↻</span>';
+        notify(["Повтор выключен","Повтор одной песни","Повтор всей очереди"][state.repeat]);
+        break;
+      case "lyricsButton":
+        $("#lyricsPanel")?.classList.toggle("hidden");
+        break;
+    }
+  }, true);
 
   function togglePlayback() {
     if (!state.currentTrack) return;
@@ -1247,14 +1297,7 @@
     updatePlayButtons();
   }
 
-  $("#mainPlayButton")?.addEventListener("click", togglePlayback);
-  $("#miniPlay")?.addEventListener("click", togglePlayback);
 
-  $("#previousButton")?.addEventListener("click", previousTrack);
-  $("#miniPrevious")?.addEventListener("click", previousTrack);
-
-  $("#nextButton")?.addEventListener("click", nextTrack);
-  $("#miniNext")?.addEventListener("click", nextTrack);
 
   $("#hideMini")?.addEventListener("click", () => {
     $("#miniPlayer")?.classList.add("hidden");
@@ -1265,29 +1308,9 @@
     $("#playerScreen")?.classList.remove("hidden");
   });
 
-  $("#shuffleButton")?.addEventListener("click", () => {
-    state.shuffle = !state.shuffle;
-    $("#shuffleButton").style.color =
-      state.shuffle ? "var(--accent)" : "";
 
-    notify(state.shuffle ? "Перемешивание включено" : "Перемешивание выключено");
-  });
 
-  $("#repeatButton")?.addEventListener("click", () => {
-    state.repeat = (state.repeat + 1) % 3;
 
-    $("#repeatButton").textContent =
-      state.repeat === 1 ? "↻¹" : "↻";
-
-    $("#repeatButton").style.color =
-      state.repeat ? "var(--accent)" : "";
-
-    notify([
-      "Повтор выключен",
-      "Повтор одной песни",
-      "Повтор всей очереди"
-    ][state.repeat]);
-  });
 
   $("#favoriteCurrent")?.addEventListener("click", () => {
     if (state.currentTrack) {
@@ -1295,9 +1318,7 @@
     }
   });
 
-  $("#lyricsButton")?.addEventListener("click", () => {
-    $("#lyricsPanel")?.classList.toggle("hidden");
-  });
+
 
   $("#saveLyrics")?.addEventListener("click", saveLyrics);
   $("#editTrack")?.addEventListener("click", editTrack);
