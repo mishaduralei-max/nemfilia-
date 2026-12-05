@@ -328,6 +328,40 @@
     $("#catalogCount").textContent = visible.length ? String(visible.length) : "";
   }
 
+  function requestCatalogJSONP(url) {
+    return new Promise((resolve, reject) => {
+      const callbackName = "nemfilCatalog_" +
+        Date.now().toString(36) + "_" +
+        Math.random().toString(36).slice(2, 9);
+      const script = document.createElement("script");
+      let settled = false;
+
+      const cleanup = () => {
+        clearTimeout(timeout);
+        script.remove();
+        try { delete window[callbackName]; }
+        catch { window[callbackName] = undefined; }
+      };
+
+      const finish = (error, data) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (error) reject(error);
+        else resolve(data);
+      };
+
+      const timeout = setTimeout(() => {
+        finish(new Error("catalog timeout"));
+      }, 12000);
+
+      window[callbackName] = data => finish(null, data);
+      script.onerror = () => finish(new Error("catalog script failed"));
+      script.src = url + "&callback=" + encodeURIComponent(callbackName);
+      document.head.appendChild(script);
+    });
+  }
+
   async function searchCatalog(query) {
     const requestId = ++state.catalogRequest;
     const status = $("#catalogStatus");
@@ -348,9 +382,11 @@
           const url = "https://itunes.apple.com/search?term=" +
             encodeURIComponent(query.trim()) +
             "&entity=song&country=" + storefront + "&limit=200&media=music";
-          const response = await fetch(url, { headers: { Accept: "application/json" } });
-          if (!response.ok) continue;
-          data = await response.json();
+          try {
+            data = await requestCatalogJSONP(url);
+          } catch {
+            continue;
+          }
           if ((data.results || []).length) break;
         }
         if (!data) throw new Error("catalog request failed");
