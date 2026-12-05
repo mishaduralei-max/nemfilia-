@@ -944,7 +944,7 @@
   const pageOrder = ["home", "search", "library", "profile"];
   document.addEventListener("touchstart", event => {
     const target = event.target;
-    if (target.closest("input, textarea, select, button, .artist-chips, .library-categories, .segmented-control, .player-screen, .queue-panel")) return;
+    if (target.closest("input, textarea, select, .segmented-control, .library-categories, .bottom-navigation, .mini-player, .player-screen, .queue-panel")) return;
     const touch = event.changedTouches[0];
     state.touchStartX = touch.clientX;
     state.touchStartY = touch.clientY;
@@ -961,6 +961,15 @@
     const current = pageOrder.indexOf(state.activePage);
     const next = current + (dx < 0 ? 1 : -1);
     if (next >= 0 && next < pageOrder.length) openPage(pageOrder[next]);
+  }, { passive: true });
+
+  document.addEventListener("pointerdown", event => {
+    const control = event.target.closest("button, .track-row, .setting-item");
+    if (!control) return;
+    control.classList.remove("tap-feedback");
+    void control.offsetWidth;
+    control.classList.add("tap-feedback");
+    control.addEventListener("animationend", () => control.classList.remove("tap-feedback"), { once: true });
   }, { passive: true });
 
   document.addEventListener("click", event => {
