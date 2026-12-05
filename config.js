@@ -13,9 +13,6 @@ window.NEMFIL_CONFIG = {
     historyKey: "nemfil_music_history_v2"
   },
 
-  // Jamendo Client ID вводится в приложении и хранится локально на устройстве.
-  jamendoClientId: "",
-
   // Настройки поиска
   search: {
     resultsPerPage: 20,
