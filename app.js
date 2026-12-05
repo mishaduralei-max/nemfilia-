@@ -936,7 +936,97 @@
     renderQueue();
   }
 
-  // Навигация выполняется только кнопками — жесты отключены для надёжности.\n\n  $("#audioFileInput")?.addEventListener("change", async event => {
+  // Делегированная обработка нажатий — без анимаций и жестов.
+  document.addEventListener("click", event => {
+    const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+    if (!target) return;
+
+    const actionButton = target.closest("[data-action]");
+    const navButton = target.closest("[data-page]");
+    const goButton = target.closest("[data-go]");
+    const artistButton = target.closest("[data-artist-search]");
+
+    if (artistButton) {
+      const query = artistButton.dataset.artistSearch;
+      openPage("search");
+      const input = $("#searchInput");
+      if (input) input.value = query;
+      state.search = query;
+      state.searchPageSize = 20;
+      renderAll();
+      scheduleCatalogSearch(query);
+      return;
+    }
+
+    if (navButton) {
+      openPage(navButton.dataset.page);
+      return;
+    }
+
+    if (goButton) {
+      openPage(goButton.dataset.go);
+      return;
+    }
+
+    if (actionButton) {
+      const action = actionButton.dataset.action;
+      const id = actionButton.closest("[data-track-id]")?.dataset.trackId;
+
+      if (action === "add-files") {
+        openAudioPicker();
+        return;
+      }
+
+      if (action === "play" && id) {
+        const remoteTrack = state.catalogTracks.find(track => track.id === id);
+        if (remoteTrack) {
+          if (remoteTrack.trackUrl) window.open(remoteTrack.trackUrl, "_blank", "noopener");
+          else notify("Ссылка на релиз недоступна");
+          return;
+        }
+        playTrack(id);
+        return;
+      }
+
+      if (action === "favorite" && id) {
+        toggleFavorite(id);
+        return;
+      }
+
+      if (action === "delete-one" && id) {
+        removeTrack(id);
+        return;
+      }
+
+      if (action === "select" && id) {
+        if (state.selected.has(id)) state.selected.delete(id);
+        else state.selected.add(id);
+        renderAll();
+        return;
+      }
+    }
+
+    const versionButton = target.closest("[data-version]");
+    if (versionButton) {
+      state.version = versionButton.dataset.version;
+      $$("#versionFilters button").forEach(button => {
+        button.classList.toggle("selected", button === versionButton);
+      });
+      renderAll();
+      return;
+    }
+
+    const categoryButton = target.closest("[data-category]");
+    if (categoryButton) {
+      state.category = categoryButton.dataset.category;
+      $$("#libraryFilters button").forEach(button => {
+        button.classList.toggle("active", button === categoryButton);
+      });
+      renderAll();
+    }
+  }, true);
+
+  $("#audioFileInput")?.addEventListener("change", async event => {
     await importFiles(event.target.files);
     event.target.value = "";
   });
