@@ -1108,3 +1108,17 @@ button:active { transform:scale(.955); }
 .text-button { color:#b8a9e6; }
 @media (max-width:380px) { .home-feature { min-height:190px; padding:21px; } .feature-disc { width:120px; height:120px; right:3%; } .feature-title { font-size:26px; } }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+
+
+/* Motion disabled: keep the interface static and predictable. */
+*, *::before, *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+button:active, .track-row:active, .artist-chips button:active,
+.nav-button.active span, .nav-button.active svg {
+  transform: none !important;
+  filter: none !important;
+}
+.page-enter { animation: none !important; }
