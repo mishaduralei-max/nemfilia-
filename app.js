@@ -28,6 +28,9 @@
     history: [],
     catalogCache: {},
     catalogTracks: [],
+    catalogArtists: [],
+    catalogAlbums: [],
+    catalogType: "all",
     catalogRequest: 0,
     catalogTimer: null,
     activePage: "home",
@@ -319,13 +322,39 @@
   function renderCatalog() {
     const list = $("#catalogResults");
     if (!list) return;
-    const visible = state.catalogTracks.filter(track =>
+    const tracks = state.catalogTracks.filter(track =>
       state.version === "all" ||
       (state.version === "remix" ? isRemix(track) : !isRemix(track))
     );
-    list.innerHTML = visible.map(trackRow).join("");
-    $("#catalogHeading")?.classList.toggle("hidden", !visible.length);
-    $("#catalogCount").textContent = visible.length ? String(visible.length) : "";
+    const artists = state.catalogArtists;
+    const albums = state.catalogAlbums;
+    const showTracks = state.catalogType === "all" || state.catalogType === "tracks";
+    const showArtists = state.catalogType === "all" || state.catalogType === "artists";
+    const showAlbums = state.catalogType === "all" || state.catalogType === "albums";
+    const sections = [];
+    if (showArtists && artists.length) {
+      sections.push('<div class="catalog-subheading">Исполнители</div>' + artists.slice(0, 12).map(item => `
+        <button class="catalog-entity-row" data-catalog-artist="${escapeHTML(item.artistName)}">
+          <span class="catalog-entity-avatar">♫</span>
+          <span class="catalog-entity-info"><strong>${escapeHTML(item.artistName)}</strong><small>${escapeHTML(item.primaryGenreName || "Исполнитель")}</small></span>
+          <span class="catalog-entity-arrow">›</span>
+        </button>`).join(""));
+    }
+    if (showAlbums && albums.length) {
+      sections.push('<div class="catalog-subheading">Альбомы</div>' + albums.slice(0, 16).map(item => `
+        <a class="catalog-album-row" href="${escapeHTML(item.collectionViewUrl || item.trackViewUrl || "#")}" target="_blank" rel="noopener">
+          <span class="catalog-album-cover">${item.artworkUrl100 ? `<img src="${escapeHTML(item.artworkUrl100.replace("100x100bb","300x300bb"))}" alt="" loading="lazy">` : "♫"}</span>
+          <span class="catalog-entity-info"><strong>${escapeHTML(item.collectionName || "Без названия")}</strong><small>${escapeHTML(item.artistName || "Неизвестный исполнитель")} · ${Number(item.trackCount) || "—"} треков</small></span>
+          <span class="catalog-entity-arrow">↗</span>
+        </a>`).join(""));
+    }
+    if (showTracks && tracks.length) {
+      sections.push('<div class="catalog-subheading">Треки</div>' + tracks.map(trackRow).join(""));
+    }
+    list.innerHTML = sections.join("");
+    const total = (showTracks ? tracks.length : 0) + (showArtists ? artists.length : 0) + (showAlbums ? albums.length : 0);
+    $("#catalogHeading")?.classList.toggle("hidden", !total);
+    if ($("#catalogCount")) $("#catalogCount").textContent = total ? String(total) : "";
   }
 
   function requestCatalogJSONP(url) {
@@ -365,67 +394,91 @@
   async function searchCatalog(query) {
     const requestId = ++state.catalogRequest;
     const status = $("#catalogStatus");
-    if (!query.trim()) {
+    const cleanQuery = query.trim();
+    if (!cleanQuery) {
       state.catalogTracks = [];
+      state.catalogArtists = [];
+      state.catalogAlbums = [];
       renderCatalog();
       status?.classList.add("hidden");
       return;
     }
     status?.classList.remove("hidden");
-    status.textContent = "Ищем в музыкальном каталоге…";
-    try {
-      const cacheKey = query.trim().toLocaleLowerCase("ru");
-      let data = state.catalogCache[cacheKey];
-      if (!data) {
-        const storefronts = ["ru", "nl", "us"];
-        for (const storefront of storefronts) {
-          const url = "https://itunes.apple.com/search?term=" +
-            encodeURIComponent(query.trim()) +
-            "&entity=song&country=" + storefront + "&limit=200&media=music";
-          try {
-            data = await requestCatalogJSONP(url);
-          } catch {
-            continue;
+    status.textContent = "Ищем треки, исполнителей и альбомы…";
+    const storefronts = ["ru", "nl", "us"];
+    const entities = state.catalogType === "all"
+      ? ["song", "musicArtist", "album"]
+      : [({tracks:"song",artists:"musicArtist",albums:"album"})[state.catalogType] || "song"];
+    async function fetchEntity(entity) {
+      const cacheKey = cleanQuery.toLocaleLowerCase("ru") + "::" + entity;
+      if (state.catalogCache[cacheKey]) return state.catalogCache[cacheKey];
+      let lastError;
+      for (const storefront of storefronts) {
+        const url = "https://itunes.apple.com/search?term=" +
+          encodeURIComponent(cleanQuery) +
+          "&entity=" + encodeURIComponent(entity) +
+          "&country=" + storefront + "&limit=200&media=music";
+        try {
+          const data = await requestCatalogJSONP(url);
+          const results = data.results || [];
+          if (results.length) {
+            state.catalogCache[cacheKey] = results;
+            return results;
           }
-          if ((data.results || []).length) break;
-        }
-        if (!data) throw new Error("catalog request failed");
-        state.catalogCache[cacheKey] = data;
+        } catch (error) { lastError = error; }
       }
+      if (lastError) throw lastError;
+      state.catalogCache[cacheKey] = [];
+      return [];
+    }
+    try {
+      const groups = await Promise.all(entities.map(fetchEntity));
       if (requestId !== state.catalogRequest) return;
-      const seen = new Set();
-      state.catalogTracks = (data.results || []).filter(item => {
-        if (!item.trackId || !item.trackName || !item.artistName) return false;
-        const key = String(item.trackId);
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      }).map(item => ({
-        id: "catalog-" + item.trackId,
-        title: item.trackName,
-        artist: item.artistName,
-        artwork: item.artworkUrl100 ? item.artworkUrl100.replace("100x100bb", "600x600bb") : "",
-        trackUrl: item.trackViewUrl || "",
-        album: item.collectionName || "",
-        remote: true,
-        addedAt: 0
-      }));
+      const byEntity = Object.fromEntries(entities.map((entity,index)=>[entity,groups[index]]));
+      const unique = (items,keyFn) => {
+        const seen = new Set();
+        return items.filter(item => {
+          const key = keyFn(item);
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+      };
+      state.catalogTracks = unique(byEntity.song || [], item => item.trackId)
+        .filter(item => item.trackName && item.artistName)
+        .map(item => ({
+          id: "catalog-" + item.trackId,
+          title: item.trackName,
+          artist: item.artistName,
+          artwork: item.artworkUrl100 ? item.artworkUrl100.replace("100x100bb", "600x600bb") : "",
+          trackUrl: item.trackViewUrl || "",
+          previewUrl: item.previewUrl || "",
+          album: item.collectionName || "",
+          remote: true,
+          addedAt: 0
+        }));
+      state.catalogArtists = unique(byEntity.musicArtist || [], item => item.artistId)
+        .filter(item => item.artistName);
+      state.catalogAlbums = unique(byEntity.album || [], item => item.collectionId)
+        .filter(item => item.collectionName && item.artistName);
       renderCatalog();
-      status.textContent = state.catalogTracks.length
-        ? "Каталог показывает официальные релизы и обложки. Полное воспроизведение открывается у правообладателя — без подмены песен короткими фрагментами."
-        : "Ничего не найдено. Попробуй другое написание артиста или названия.";
-      if (state.catalogTracks.length) {
-        state.history = [query.trim(), ...state.history.filter(item => item !== query.trim())].slice(0, 12);
+      const total = state.catalogTracks.length + state.catalogArtists.length + state.catalogAlbums.length;
+      status.textContent = total
+        ? `Найдено: ${state.catalogTracks.length} треков, ${state.catalogArtists.length} исполнителей, ${state.catalogAlbums.length} альбомов. Доступность прослушивания зависит от конкретного релиза.`
+        : "Ничего не найдено. Попробуй другое написание.";
+      if (total) {
+        state.history = [cleanQuery, ...state.history.filter(item => item !== cleanQuery)].slice(0, 12);
         saveSettings();
       }
     } catch (error) {
       if (requestId !== state.catalogRequest) return;
       state.catalogTracks = [];
+      state.catalogArtists = [];
+      state.catalogAlbums = [];
       renderCatalog();
       status.textContent = "Каталог временно недоступен. Проверь интернет и попробуй ещё раз.";
     }
   }
-
   function scheduleCatalogSearch(query) {
     clearTimeout(state.catalogTimer);
     state.catalogTimer = setTimeout(() => searchCatalog(query), 600);
@@ -944,6 +997,21 @@
     const actionButton = target.closest("[data-action]");
     const navButton = target.closest("[data-page]");
     const goButton = target.closest("[data-go]");
+    const catalogArtistButton = target.closest("[data-catalog-artist]");
+    if (catalogArtistButton) {
+      const query = catalogArtistButton.dataset.catalogArtist;
+      state.catalogType = "tracks";
+      $("#catalogTypeFilters button").forEach(button => button.classList.toggle("selected", button.dataset.catalogType === "tracks"));
+      openPage("search");
+      const input = $("#searchInput");
+      if (input) input.value = query;
+      state.search = query;
+      state.searchPageSize = 20;
+      renderAll();
+      scheduleCatalogSearch(query);
+      return;
+    }
+
     const artistButton = target.closest("[data-artist-search]");
 
     if (artistButton) {
@@ -1050,6 +1118,18 @@
   $("#loadMore")?.addEventListener("click", () => {
     state.searchPageSize += 20;
     renderAll();
+  });
+
+  $("#catalogTypeFilters button").forEach(button => {
+    button.addEventListener("click", () => {
+      state.catalogType = button.dataset.catalogType || "all";
+      $("#catalogTypeFilters button").forEach(item => item.classList.toggle("selected", item === button));
+      state.catalogTracks = [];
+      state.catalogArtists = [];
+      state.catalogAlbums = [];
+      renderCatalog();
+      if (state.search.trim()) scheduleCatalogSearch(state.search);
+    });
   });
 
   $("#sortSelect")?.addEventListener("change", event => {
