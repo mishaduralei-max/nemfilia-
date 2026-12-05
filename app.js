@@ -308,7 +308,7 @@
         ${!remote && state.selectionMode
           ? `<button data-action="select">${state.selected.has(track.id) ? "☑" : "□"}</button>`
           : !remote ? `<button data-action="delete-one" aria-label="Удалить">⋯</button>` : ""}
-        <button data-action="play" aria-label="${remote ? (track.previewUrl ? "Предпрослушать" : "Открыть релиз") : "Слушать"}">${remote && !track.previewUrl ? "↗" : "▶"}</button>
+        <button data-action="play" aria-label="${remote ? (track.previewUrl ? "Слушать" : "Открыть релиз") : "Слушать"}">${remote && !track.previewUrl ? "↗" : "▶"}</button>
       </div>
     `;
   }
@@ -380,6 +380,64 @@
         (path.includes("?") ? "&" : "?") + "output=jsonp&callback=" + callback;
       document.head.appendChild(script);
     });
+  }
+
+  async function findAudiusFullTrack(track) {
+    const query = `${track.title} ${track.artist}`;
+    const url = "https://api.audius.co/v1/tracks/search?query=" +
+      encodeURIComponent(query) + "&limit=15&sort_method=relevant&app_name=NEMFILMUSIC";
+    const response = await fetch(url, { headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error("Audius HTTP " + response.status);
+    const payload = await response.json();
+    if (payload.error) throw new Error(payload.error);
+    const titleKey = normalizeText(track.title);
+    const artistKey = normalizeText(track.artist);
+    const candidates = Array.isArray(payload.data) ? payload.data : [];
+    const matches = candidates.filter(item => {
+      const candidateTitle = normalizeText(item.title || "");
+      const candidateArtist = normalizeText(item.user?.name || item.artist_name || "");
+      const titleMatches = candidateTitle === titleKey;
+      const artistMatches = candidateArtist &&
+        (candidateArtist === artistKey ||
+         candidateArtist.includes(artistKey) ||
+         artistKey.includes(candidateArtist));
+      return titleMatches && artistMatches && item.is_streamable !== false && item.id;
+    });
+    return matches[0] || null;
+  }
+
+  async function playCatalogTrack(track) {
+    notify("Ищем полную версию…");
+    try {
+      const match = await findAudiusFullTrack(track);
+      if (match) {
+        const handle = match.user?.handle;
+        const permalink = match.permalink;
+        const sourceUrl = handle && permalink
+          ? "https://audius.co/" + encodeURIComponent(handle) + "/" + encodeURIComponent(permalink)
+          : "https://audius.co";
+        setCurrentTrack({
+          ...track,
+          audioUrl: "https://api.audius.co/v1/tracks/" +
+            encodeURIComponent(match.id) + "/stream?app_name=NEMFILMUSIC",
+          fullLength: true,
+          sourceUrl
+        });
+        return;
+      }
+    } catch (error) {
+      console.warn("NEMFIL Audius playback:", error);
+    }
+
+    if (track.previewUrl) {
+      setCurrentTrack({ ...track, fullLength: false });
+      notify("Полная версия не найдена — включён фрагмент Deezer");
+    } else if (track.trackUrl) {
+      window.open(track.trackUrl, "_blank", "noopener");
+      notify("Полная версия не найдена в доступном каталоге");
+    } else {
+      notify("Полная версия пока не найдена");
+    }
   }
 
   async function searchCatalog(query) {
@@ -456,7 +514,7 @@
       renderCatalog();
       const total = state.catalogTracks.length + state.catalogArtists.length + state.catalogAlbums.length;
       if (status) status.textContent = total
-        ? `Deezer: найдено ${state.catalogTracks.length} треков, ${state.catalogArtists.length} исполнителей и ${state.catalogAlbums.length} альбомов. Доступно предпрослушивание до 30 секунд.`
+        ? `Deezer: найдено ${state.catalogTracks.length} треков, ${state.catalogArtists.length} исполнителей и ${state.catalogAlbums.length} альбомов. Нажми ▶ — попробуем найти полную версию; если её нет, включится фрагмент до 30 секунд.`
         : "Ничего не найдено. Попробуй другое написание.";
       if (total) {
         state.history = [cleanQuery, ...state.history.filter(item => item !== cleanQuery)].slice(0, 12);
@@ -770,7 +828,7 @@
       URL.revokeObjectURL(state.currentUrl);
     }
 
-    if (track.remote && !track.previewUrl) {
+    if (track.remote && !track.previewUrl && !track.audioUrl) {
       if (track.trackUrl) window.open(track.trackUrl, "_blank", "noopener");
       else notify("У этого релиза нет доступного предпрослушивания");
       return;
@@ -793,7 +851,7 @@
     }
 
     audio.pause();
-    audio.src = track.remote ? track.previewUrl : (state.currentUrl || "");
+    audio.src = track.remote ? (track.audioUrl || track.previewUrl) : (state.currentUrl || "");
     audio.load();
 
     if (progressBar) {
@@ -807,7 +865,7 @@
     audio.play().catch(() => notify("Не удалось запустить воспроизведение"));
     $("#playerScreen")?.classList.remove("hidden");
     renderAll();
-    if (track.remote) notify("Предпрослушивание · до 30 секунд");
+    if (track.remote) notify(track.fullLength ? "Полная версия · Audius" : "Предпрослушивание · до 30 секунд");
   }
 
   function playTrack(id) {
@@ -850,7 +908,8 @@
         else return;
       }
     }
-    setCurrentTrack(playlist[index]);
+    if (state.currentTrack?.remote) playCatalogTrack(playlist[index]);
+    else setCurrentTrack(playlist[index]);
   }
 
   function previousTrack() {
@@ -863,7 +922,10 @@
     let index = playlist.findIndex(track => track.id === state.currentTrack?.id);
     index--;
     if (index < 0) index = playlist.length - 1;
-    if (playlist[index]) setCurrentTrack(playlist[index]);
+    if (playlist[index]) {
+      if (state.currentTrack?.remote) playCatalogTrack(playlist[index]);
+      else setCurrentTrack(playlist[index]);
+    }
   }
 
   async function removeTrack(id) {
@@ -1048,9 +1110,7 @@
       if (action === "play" && id) {
         const remoteTrack = state.catalogTracks.find(track => track.id === id);
         if (remoteTrack) {
-          if (remoteTrack.previewUrl) setCurrentTrack(remoteTrack);
-          else if (remoteTrack.trackUrl) window.open(remoteTrack.trackUrl, "_blank", "noopener");
-          else notify("У этого релиза нет доступного предпрослушивания");
+          playCatalogTrack(remoteTrack);
           return;
         }
         playTrack(id);
