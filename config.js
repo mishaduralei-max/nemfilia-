@@ -2,7 +2,7 @@
 window.NEMFIL_CONFIG = {
   // Название приложения
   appName: "NEMFIL MUSIC",
-  version: "2.4.0",
+  version: "2.5.0",
 
   // Настройки локальной библиотеки
   library: {
@@ -32,7 +32,7 @@ window.NEMFIL_CONFIG = {
   // Ограничения интерфейса
   interface: {
     theme: "dark",
-    accentColor: "#b7ff3c",
+    accentColor: "#a78bfa",
     animations: true
   }
 };
