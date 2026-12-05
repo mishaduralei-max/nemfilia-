@@ -226,13 +226,56 @@
         throw new Error(data.headers?.error_message || "Не удалось получить каталог Jamendo.");
       }
 
+      // Показываем только артистов, которые указали страну из СНГ в профиле Jamendo.
+      const cisCountries = [
+        "RUS", "UKR", "KAZ", "BLR", "UZB", "KGZ",
+        "TJK", "ARM", "AZE", "MDA", "TKM"
+      ];
+      const artistIds = [...new Set(
+        (data.results || [])
+          .map(item => String(item.artist_id || ""))
+          .filter(Boolean)
+      )];
+
+      let cisArtistIds = new Set();
+      if (artistIds.length) {
+        const locationParams = new URLSearchParams({
+          client_id: clientId,
+          format: "json",
+          id: artistIds.join(" "),
+          location_country: cisCountries.join(" "),
+          haslocation: "true",
+          limit: "200"
+        });
+        const locationResponse = await fetch(
+          JAMENDO_API + "/artists/locations/?" + locationParams
+        );
+        if (!locationResponse.ok) {
+          throw new Error("Не удалось проверить страны исполнителей (" + locationResponse.status + ").");
+        }
+        const locationData = await locationResponse.json();
+        if (locationData.headers?.status !== "success") {
+          throw new Error(locationData.headers?.error_message || "Не удалось проверить страны исполнителей.");
+        }
+
+        cisArtistIds = new Set(
+          (locationData.results || [])
+            .filter(artist => (artist.locations || []).some(
+              location => cisCountries.includes(String(location.country || "").toUpperCase())
+            ))
+            .map(artist => String(artist.id))
+        );
+      }
+
       const unique = new Map();
       (data.results || []).forEach(item => {
-        const title = String(item.name || "").replace(/\s+/g, " ").trim();
+        const title = String(item.name || "").replace(/\\s+/g, " ").trim();
         const artist = String(item.artist_name || "").trim();
+        const artistId = String(item.artist_id || "");
         const albumCover = String(item.album_image || "").trim();
         const streamUrl = String(item.audio || "").trim();
-        if (!item.id || !title || !artist || !albumCover || !streamUrl) return;
+        if (!item.id || !artistId || !cisArtistIds.has(artistId) ||
+            !title || !artist || !albumCover || !streamUrl) return;
 
         const duplicateKey = normalizeText(title) + "|" + normalizeText(artist);
         if (unique.has(duplicateKey)) return;
@@ -242,6 +285,7 @@
           sourceId: String(item.id),
           title,
           artist,
+          artistId,
           album: String(item.album_name || ""),
           artwork: albumCover,
           audio: streamUrl,
@@ -257,8 +301,8 @@
       state.onlineTracks = [...unique.values()];
       jamendoSearchCache.set(cacheKey, state.onlineTracks);
       state.onlineStatus = state.onlineTracks.length
-        ? "Найдено уникальных треков с альбомными обложками: " + state.onlineTracks.length
-        : "Подходящих треков с альбомными обложками не найдено. Попробуй другой запрос.";
+        ? "Найдено треков исполнителей из СНГ: " + state.onlineTracks.length
+        : "В каталоге Jamendo не найдено подходящих треков исполнителей из СНГ. Попробуй другой запрос.";
       renderOnlineResults();
     } catch (error) {
       if (requestId !== state.onlineRequest) return;
