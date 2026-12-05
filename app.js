@@ -579,7 +579,7 @@
     const nextIndex = order.indexOf(page);
     const direction = nextIndex >= previousIndex ? "next" : "prev";
     state.activePage = page;
-    $(".page").forEach(element => {
+    $$(".page").forEach(element => {
       element.classList.toggle(
         "active",
         element.id === `page-${page}`
