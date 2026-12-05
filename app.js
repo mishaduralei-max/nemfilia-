@@ -369,7 +369,10 @@
         album: item.collectionName || "",
         remote: true,
         addedAt: 0
-      }));
+      })).filter(track =>
+        state.version === "all" ||
+        (state.version === "remix" ? isRemix(track) : !isRemix(track))
+      );
       renderCatalog();
       status.textContent = state.catalogTracks.length
         ? "Каталог показывает официальные релизы и обложки. Полное воспроизведение открывается у правообладателя — без подмены песен короткими фрагментами."
