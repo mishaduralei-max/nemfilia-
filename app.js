@@ -575,9 +575,6 @@
 
   function openPage(page) {
     const order = ["home", "search", "library", "profile"];
-    const previousIndex = order.indexOf(state.activePage);
-    const nextIndex = order.indexOf(page);
-    const direction = nextIndex >= previousIndex ? "next" : "prev";
     state.activePage = page;
     $$(".page").forEach(element => {
       element.classList.toggle(
@@ -585,10 +582,8 @@
         element.id === `page-${page}`
       );
       if (element.id === `page-${page}`) {
-        element.dataset.direction = direction;
+        element.removeAttribute("data-direction");
         element.classList.remove("page-enter");
-        void element.offsetWidth;
-        element.classList.add("page-enter");
       }
     });
 
@@ -941,128 +936,7 @@
     renderQueue();
   }
 
-  const pageOrder = ["home", "search", "library", "profile"];
-  document.addEventListener("touchstart", event => {
-    const target = event.target;
-    if (target.closest("input, textarea, select, .segmented-control, .library-categories, .bottom-navigation, .mini-player, .player-screen, .queue-panel")) return;
-    const touch = event.changedTouches[0];
-    state.touchStartX = touch.clientX;
-    state.touchStartY = touch.clientY;
-  }, { passive: true });
-
-  document.addEventListener("touchend", event => {
-    if (!state.touchStartX && !state.touchStartY) return;
-    const touch = event.changedTouches[0];
-    const dx = touch.clientX - state.touchStartX;
-    const dy = touch.clientY - state.touchStartY;
-    state.touchStartX = 0;
-    state.touchStartY = 0;
-    if (Math.abs(dx) < 65 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
-    const current = pageOrder.indexOf(state.activePage);
-    const next = current + (dx < 0 ? 1 : -1);
-    if (next >= 0 && next < pageOrder.length) openPage(pageOrder[next]);
-  }, { passive: true });
-
-  document.addEventListener("pointerdown", event => {
-    const target = event.target instanceof Element ? event.target : event.target?.parentElement;
-    const control = target?.closest("button, .track-row, .setting-item");
-    if (!control) return;
-    control.classList.remove("tap-feedback");
-    void control.offsetWidth;
-    control.classList.add("tap-feedback");
-  }, { passive: true });
-
-  document.addEventListener("click", event => {
-    const actionButton = event.target.closest("[data-action]");
-    const navButton = event.target.closest("[data-page]");
-    const goButton = event.target.closest("[data-go]");
-    const artistButton = event.target.closest("[data-artist-search]");
-
-    if (artistButton) {
-      const query = artistButton.dataset.artistSearch;
-      openPage("search");
-      $("#searchInput").value = query;
-      state.search = query;
-      state.searchPageSize = 20;
-      renderAll();
-      scheduleCatalogSearch(query);
-      return;
-    }
-
-    if (navButton) {
-      openPage(navButton.dataset.page);
-      return;
-    }
-
-    if (goButton) {
-      openPage(goButton.dataset.go);
-      return;
-    }
-
-    if (actionButton) {
-      const action = actionButton.dataset.action;
-      const id = actionButton.closest("[data-track-id]")?.dataset.trackId;
-
-      if (action === "add-files") {
-        openAudioPicker();
-        return;
-      }
-
-      if (action === "play" && id) {
-        const remoteTrack = state.catalogTracks.find(track => track.id === id);
-        if (remoteTrack) {
-          if (remoteTrack.trackUrl) window.open(remoteTrack.trackUrl, "_blank", "noopener");
-          else notify("Ссылка на релиз недоступна");
-          return;
-        }
-        playTrack(id);
-        return;
-      }
-
-      if (action === "favorite" && id) {
-        toggleFavorite(id);
-        return;
-      }
-
-      if (action === "delete-one" && id) {
-        removeTrack(id);
-        return;
-      }
-
-      if (action === "select" && id) {
-        if (state.selected.has(id)) state.selected.delete(id);
-        else state.selected.add(id);
-
-        renderAll();
-        return;
-      }
-    }
-
-    const versionButton = event.target.closest("[data-version]");
-    if (versionButton) {
-      state.version = versionButton.dataset.version;
-
-      $$("#versionFilters button").forEach(button => {
-        button.classList.toggle("selected", button === versionButton);
-      });
-
-      renderAll();
-      return;
-    }
-
-    const categoryButton = event.target.closest("[data-category]");
-    if (categoryButton) {
-      state.category = categoryButton.dataset.category;
-
-      $$("#libraryFilters button").forEach(button => {
-        button.classList.toggle("active", button === categoryButton);
-      });
-
-      renderAll();
-    }
-  }, true);
-
-  $("#audioFileInput")?.addEventListener("change", async event => {
+  // Навигация выполняется только кнопками — жесты отключены для надёжности.\n\n  $("#audioFileInput")?.addEventListener("change", async event => {
     await importFiles(event.target.files);
     event.target.value = "";
   });
