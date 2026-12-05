@@ -408,6 +408,7 @@
         <div class="track-info">
           <strong>${escapeHTML(track.title)}</strong>
           <span>${escapeHTML(track.artist)}</span>
+          ${track.isJamendo && track.permalink ? `<a class="track-source-link" href="${escapeHTML(track.permalink)}" target="_blank" rel="noopener noreferrer">Jamendo · страница трека</a>` : ""}
         </div>
 
         <button data-action="favorite">
