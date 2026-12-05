@@ -335,7 +335,7 @@
     if (showArtists && artists.length) {
       sections.push('<div class="catalog-subheading">Исполнители</div>' + artists.slice(0, 12).map(item => `
         <button class="catalog-entity-row" data-catalog-artist="${escapeHTML(item.artistName)}">
-          <span class="catalog-entity-avatar">♫</span>
+          <span class="catalog-entity-avatar">${item.picture ? `<img src="${escapeHTML(item.picture)}" alt="" loading="lazy">` : "♫"}</span>
           <span class="catalog-entity-info"><strong>${escapeHTML(item.artistName)}</strong><small>${escapeHTML(item.primaryGenreName || "Исполнитель")}</small></span>
           <span class="catalog-entity-arrow">›</span>
         </button>`).join(""));
@@ -357,37 +357,35 @@
     if ($("#catalogCount")) $("#catalogCount").textContent = total ? String(total) : "";
   }
 
-  async function requestCatalog(url) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
-    try {
-      const response = await fetch(url, {
-        method: "GET",
-        mode: "cors",
-        credentials: "omit",
-        cache: "no-store",
-        signal: controller.signal,
-        headers: { "Accept": "application/json" }
-      });
-      if (!response.ok) {
-        throw new Error("MusicBrainz HTTP " + response.status);
+
+  function requestDeezer(path) {
+    return new Promise((resolve, reject) => {
+      const callback = "nemfilDeezer_" + Date.now() + "_" + Math.random().toString(36).slice(2);
+      const script = document.createElement("script");
+      let settled = false;
+      const timeout = setTimeout(() => finish(new Error("Deezer: время ожидания истекло")), 12000);
+      function finish(error, data) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        try { delete window[callback]; } catch { window[callback] = undefined; }
+        script.remove();
+        if (error) reject(error);
+        else if (data && data.error) reject(new Error(data.error.message || "ошибка каталога"));
+        else resolve(data || {});
       }
-      return await response.json();
-    } catch (error) {
-      if (error.name === "AbortError") {
-        throw new Error("MusicBrainz: превышено время ожидания");
-      }
-      throw error;
-    } finally {
-      clearTimeout(timeout);
-    }
+      window[callback] = data => finish(null, data);
+      script.onerror = () => finish(new Error("Safari не смог загрузить Deezer"));
+      script.src = "https://api.deezer.com" + path +
+        (path.includes("?") ? "&" : "?") + "output=jsonp&callback=" + callback;
+      document.head.appendChild(script);
+    });
   }
 
   async function searchCatalog(query) {
     const requestId = ++state.catalogRequest;
     const status = $("#catalogStatus");
     const cleanQuery = query.trim();
-
     if (!cleanQuery) {
       state.catalogTracks = [];
       state.catalogArtists = [];
@@ -396,125 +394,79 @@
       status?.classList.add("hidden");
       return;
     }
-
     status?.classList.remove("hidden");
-    if (status) status.textContent = "Ищем в MusicBrainz…";
-
-    const entity = state.catalogType === "artists"
-      ? "artist"
-      : state.catalogType === "albums"
-        ? "release-group"
-        : "recording";
-    const cacheKey = cleanQuery.toLocaleLowerCase("ru") + "::mb::" + entity;
-
+    if (status) status.textContent = "Ищем музыку и обложки…";
+    const mode = state.catalogType;
+    const endpoint = mode === "artists" ? "/search/artist" : mode === "albums" ? "/search/album" : "/search";
+    const cacheKey = cleanQuery.toLocaleLowerCase("ru") + "::deezer::" + mode;
     try {
       let payload = state.catalogCache[cacheKey];
       if (!payload) {
-        const endpoint = entity === "artist" ? "artist" :
-          entity === "release-group" ? "release-group" : "recording";
-        const url = "https://musicbrainz.org/ws/2/" + endpoint +
-          "/?query=" + encodeURIComponent(cleanQuery) +
-          "&fmt=json&limit=50";
-        payload = await requestCatalog(url);
+        payload = await requestDeezer(endpoint + "?q=" + encodeURIComponent(cleanQuery) + "&limit=50");
         state.catalogCache[cacheKey] = payload;
       }
-
       if (requestId !== state.catalogRequest) return;
-
-      const unique = (items, keyFn) => {
-        const seen = new Set();
-        return items.filter(item => {
-          const key = keyFn(item);
-          if (!key || seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        });
-      };
-      const creditName = credit => (credit || [])
-        .filter(part => typeof part === "object" && part.name)
-        .map(part => part.name + (part.joinphrase || ""))
-        .join("").trim() || "Неизвестный исполнитель";
-
-      const recordings = payload.recordings || [];
-      if (entity === "artist") {
+      const items = payload.data || [];
+      if (mode === "artists") {
         state.catalogTracks = [];
         state.catalogAlbums = [];
-        state.catalogArtists = (payload.artists || []).map(item => ({
-          artistId: item.id,
-          artistName: item.name,
-          primaryGenreName: [item.type, item.country].filter(Boolean).join(" · ") || "Исполнитель"
+        state.catalogArtists = items.map(item => ({
+          artistId: String(item.id), artistName: item.name, primaryGenreName: "Исполнитель",
+          picture: item.picture_medium || item.picture
         }));
-      } else if (entity === "release-group") {
+      } else if (mode === "albums") {
         state.catalogTracks = [];
         state.catalogArtists = [];
-        state.catalogAlbums = (payload["release-groups"] || []).map(item => ({
-          collectionId: item.id,
-          collectionName: item.title,
-          artistName: creditName(item["artist-credit"]),
-          trackCount: "—",
-          artworkUrl100: "",
-          collectionViewUrl: "https://musicbrainz.org/release-group/" + item.id
+        state.catalogAlbums = items.map(item => ({
+          collectionId: String(item.id), collectionName: item.title,
+          artistName: item.artist?.name || "Неизвестный исполнитель",
+          trackCount: item.nb_tracks || "—", artworkUrl100: item.cover_medium || item.cover,
+          collectionViewUrl: item.link || "#"
         }));
       } else {
-        state.catalogTracks = unique(recordings, item => item.id)
-          .filter(item => item.title)
-          .map(item => ({
-            id: "catalog-" + item.id,
-            title: item.title,
-            artist: creditName(item["artist-credit"]),
-            artwork: "",
-            trackUrl: "https://musicbrainz.org/recording/" + item.id,
-            previewUrl: "",
-            album: item.releases?.[0]?.title || "",
-            remote: true,
-            addedAt: 0
-          }));
-
-        state.catalogArtists = unique(recordings.flatMap(item =>
-          (item["artist-credit"] || [])
-            .filter(part => typeof part === "object" && part.id && part.name)
-            .map(part => ({
-              artistId: part.id,
-              artistName: part.name,
-              primaryGenreName: "Исполнитель"
-            }))
-        ), item => item.artistId);
-
-        state.catalogAlbums = unique(recordings.flatMap(item =>
-          (item.releases || []).map(release => ({
-            collectionId: release.id,
-            collectionName: release.title,
-            artistName: creditName(item["artist-credit"]),
-            trackCount: "—",
-            artworkUrl100: "",
-            collectionViewUrl: "https://musicbrainz.org/release/" + release.id
-          }))
-        ), item => item.collectionId);
+        const unique = (values, key) => {
+          const seen = new Set();
+          return values.filter(item => {
+            const id = item[key];
+            if (!id || seen.has(id)) return false;
+            seen.add(id);
+            return true;
+          });
+        };
+        state.catalogTracks = items.filter(item => item.title).map(item => ({
+          id: "catalog-deezer-" + item.id, deezerId: item.id, title: item.title,
+          artist: item.artist?.name || "Неизвестный исполнитель",
+          artwork: item.album?.cover_medium || item.album?.cover || "",
+          trackUrl: item.link || "", previewUrl: item.preview || "",
+          album: item.album?.title || "", remote: true, addedAt: 0
+        }));
+        state.catalogArtists = unique(items.map(item => ({
+          artistId: String(item.artist?.id || ""), artistName: item.artist?.name || "",
+          primaryGenreName: "Исполнитель", picture: item.artist?.picture_medium || ""
+        })), "artistId");
+        state.catalogAlbums = unique(items.map(item => ({
+          collectionId: String(item.album?.id || ""), collectionName: item.album?.title || "",
+          artistName: item.artist?.name || "Неизвестный исполнитель", trackCount: "—",
+          artworkUrl100: item.album?.cover_medium || "", collectionViewUrl: item.link || "#"
+        })), "collectionId");
       }
-
       renderCatalog();
-      const total = state.catalogTracks.length +
-        state.catalogArtists.length + state.catalogAlbums.length;
-      if (status) {
-        status.textContent = total
-          ? `MusicBrainz: найдено ${state.catalogTracks.length} записей, ${state.catalogArtists.length} исполнителей, ${state.catalogAlbums.length} альбомов. Ссылки открывают страницы каталога; аудиопредпрослушивание не предоставляется.`
-          : "Ничего не найдено. Попробуй другое написание.";
-      }
+      const total = state.catalogTracks.length + state.catalogArtists.length + state.catalogAlbums.length;
+      if (status) status.textContent = total
+        ? `Deezer: найдено ${state.catalogTracks.length} треков, ${state.catalogArtists.length} исполнителей и ${state.catalogAlbums.length} альбомов. Доступно предпрослушивание до 30 секунд.`
+        : "Ничего не найдено. Попробуй другое написание.";
       if (total) {
         state.history = [cleanQuery, ...state.history.filter(item => item !== cleanQuery)].slice(0, 12);
         saveSettings();
       }
     } catch (error) {
       if (requestId !== state.catalogRequest) return;
-      console.error("NEMFIL MusicBrainz search:", error);
+      console.error("NEMFIL Deezer search:", error);
       state.catalogTracks = [];
       state.catalogArtists = [];
       state.catalogAlbums = [];
       renderCatalog();
-      if (status) {
-        status.textContent = "MusicBrainz не ответил: " +
-          String(error?.message || "ошибка сети").slice(0, 110);
-      }
+      if (status) status.textContent = "Deezer не ответил: " + String(error?.message || "ошибка сети").slice(0, 110);
     }
   }
   function scheduleCatalogSearch(query) {
@@ -852,7 +804,7 @@
     audio.play().catch(() => notify("Не удалось запустить воспроизведение"));
     $("#playerScreen")?.classList.remove("hidden");
     renderAll();
-    if (track.remote) notify("Короткое предпрослушивание · Apple Music");
+    if (track.remote) notify("Предпрослушивание · до 30 секунд");
   }
 
   function playTrack(id) {
