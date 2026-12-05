@@ -964,12 +964,12 @@
   }, { passive: true });
 
   document.addEventListener("pointerdown", event => {
-    const control = event.target.closest("button, .track-row, .setting-item");
+    const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+    const control = target?.closest("button, .track-row, .setting-item");
     if (!control) return;
     control.classList.remove("tap-feedback");
     void control.offsetWidth;
     control.classList.add("tap-feedback");
-    control.addEventListener("animationend", () => control.classList.remove("tap-feedback"), { once: true });
   }, { passive: true });
 
   document.addEventListener("click", event => {
@@ -1060,7 +1060,7 @@
 
       renderAll();
     }
-  });
+  }, true);
 
   $("#audioFileInput")?.addEventListener("change", async event => {
     await importFiles(event.target.files);
