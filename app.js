@@ -357,38 +357,66 @@
     if ($("#catalogCount")) $("#catalogCount").textContent = total ? String(total) : "";
   }
 
-  function requestCatalogJSONP(url) {
-    return new Promise((resolve, reject) => {
-      const callbackName = "nemfilCatalog_" +
-        Date.now().toString(36) + "_" +
-        Math.random().toString(36).slice(2, 9);
-      const script = document.createElement("script");
-      let settled = false;
-
-      const cleanup = () => {
+  async function requestCatalog(url) {
+    // Основной путь: обычный JSON-запрос. На некоторых версиях Safari
+    // JSONP-скрипты Apple могут блокироваться настройками приватности.
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 9000);
+      try {
+        const response = await fetch(url, {
+          method: "GET",
+          mode: "cors",
+          credentials: "omit",
+          cache: "no-store",
+          signal: controller.signal,
+          headers: { "Accept": "application/json" }
+        });
+        if (!response.ok) throw new Error("catalog http " + response.status);
+        const data = await response.json();
+        if (!data || !Array.isArray(data.results)) {
+          throw new Error("invalid catalog response");
+        }
+        return data;
+      } finally {
         clearTimeout(timeout);
-        script.remove();
-        try { delete window[callbackName]; }
-        catch { window[callbackName] = undefined; }
-      };
-
-      const finish = (error, data) => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        if (error) reject(error);
-        else resolve(data);
-      };
-
-      const timeout = setTimeout(() => {
-        finish(new Error("catalog timeout"));
-      }, 12000);
-
-      window[callbackName] = data => finish(null, data);
-      script.onerror = () => finish(new Error("catalog script failed"));
-      script.src = url + "&callback=" + encodeURIComponent(callbackName);
-      document.head.appendChild(script);
-    });
+      }
+    } catch (fetchError) {
+      // Резервный путь: JSONP, если браузер не разрешил CORS-запрос.
+      return await new Promise((resolve, reject) => {
+        const callbackName = "nemfilCatalog_" +
+          Date.now().toString(36) + "_" +
+          Math.random().toString(36).slice(2, 9);
+        const script = document.createElement("script");
+        let settled = false;
+        const cleanup = () => {
+          clearTimeout(timeout);
+          script.remove();
+          try { delete window[callbackName]; }
+          catch { window[callbackName] = undefined; }
+        };
+        const finish = (error, data) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          if (error) reject(error);
+          else resolve(data);
+        };
+        const timeout = setTimeout(() => {
+          finish(fetchError || new Error("catalog timeout"));
+        }, 9000);
+        window[callbackName] = data => {
+          if (!data || !Array.isArray(data.results)) {
+            finish(new Error("invalid catalog response"));
+          } else {
+            finish(null, data);
+          }
+        };
+        script.onerror = () => finish(fetchError || new Error("catalog script failed"));
+        script.src = url + "&callback=" + encodeURIComponent(callbackName);
+        document.head.appendChild(script);
+      });
+    }
   }
 
   async function searchCatalog(query) {
@@ -419,7 +447,7 @@
           "&entity=" + encodeURIComponent(entity) +
           "&country=" + storefront + "&limit=200&media=music";
         try {
-          const data = await requestCatalogJSONP(url);
+          const data = await requestCatalog(url);
           const results = data.results || [];
           if (results.length) {
             state.catalogCache[cacheKey] = results;
