@@ -61,7 +61,17 @@
         </div>
 
         <div class="filter-group">
-          <div class="filter-label">Тип композиции</div>
+          <div class="filter-label">Искать в</div>
+          <div class="segmented-control catalog-type-filters" id="catalogTypeFilters">
+            <button class="selected" data-catalog-type="all">Всё</button>
+            <button data-catalog-type="tracks">Треки</button>
+            <button data-catalog-type="artists">Артисты</button>
+            <button data-catalog-type="albums">Альбомы</button>
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <div class="filter-label">Версии треков</div>
           <div class="segmented-control" id="versionFilters">
             <button class="selected" data-version="original">
               Без ремиксов
@@ -93,7 +103,7 @@
         <div id="searchMessage" class="empty-state">
           <div class="empty-icon">⌕</div>
           <h3>Начни с любимого артиста</h3>
-          <p>Ищи по большому музыкальному каталогу. Доступность предпрослушивания зависит от релиза.</p>
+          <p>Ищи песни, исполнителей и альбомы в одном месте.</p>
         </div>
 
         <div id="searchNoResults" class="empty-state hidden">
@@ -298,6 +308,6 @@
   <div id="toast" class="toast hidden"></div>
 
   <script src="./config.js"></script>
-  <script src="./app.js?v=restore-clicks-2"></script>
+  <script src="./app.js?v=search-catalog-1"></script>
 </body>
 </html>
