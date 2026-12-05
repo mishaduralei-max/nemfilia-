@@ -432,9 +432,13 @@
       return [];
     }
     try {
-      const groups = await Promise.all(entities.map(fetchEntity));
+      const settled = await Promise.allSettled(entities.map(fetchEntity));
       if (requestId !== state.catalogRequest) return;
-      const byEntity = Object.fromEntries(entities.map((entity,index)=>[entity,groups[index]]));
+      if (settled.every(item => item.status === "rejected")) throw settled[0].reason;
+      const byEntity = Object.fromEntries(entities.map((entity,index)=>[
+        entity,
+        settled[index].status === "fulfilled" ? settled[index].value : []
+      ]));
       const unique = (items,keyFn) => {
         const seen = new Set();
         return items.filter(item => {
@@ -773,15 +777,21 @@
   function setCurrentTrack(track) {
     if (!track) return;
 
-    if (track.remote) {
+    if (state.currentUrl && state.currentUrl.startsWith("blob:")) {
+      URL.revokeObjectURL(state.currentUrl);
+    }
+
+    if (track.remote && !track.previewUrl) {
       if (track.trackUrl) window.open(track.trackUrl, "_blank", "noopener");
+      else notify("У этого релиза нет доступного предпрослушивания");
       return;
     }
-    if (state.currentUrl && state.currentUrl.startsWith("blob:")) URL.revokeObjectURL(state.currentUrl);
 
     state.currentTrack = track;
-    state.currentUrl = URL.createObjectURL(track.blob);
-    state.queue = state.tracks.map(item => item.id);
+    state.currentUrl = track.remote ? null : URL.createObjectURL(track.blob);
+    state.queue = track.remote
+      ? state.catalogTracks.map(item => item.id)
+      : state.tracks.map(item => item.id);
 
     const playerCover = $("#playerCover");
     if (playerCover) {
@@ -794,7 +804,7 @@
     }
 
     audio.pause();
-    audio.src = state.currentUrl || "";
+    audio.src = track.remote ? track.previewUrl : (state.currentUrl || "");
     audio.load();
 
     if (progressBar) {
@@ -808,6 +818,7 @@
     audio.play().catch(() => notify("Не удалось запустить воспроизведение"));
     $("#playerScreen")?.classList.remove("hidden");
     renderAll();
+    if (track.remote) notify("Короткое предпрослушивание · Apple Music");
   }
 
   function playTrack(id) {
@@ -831,7 +842,7 @@
   }
 
   function nextTrack() {
-    const playlist = state.tracks;
+    const playlist = state.currentTrack?.remote ? state.catalogTracks : state.tracks;
     if (!playlist.length) return;
 
     if (state.repeat === 1 && state.currentTrack) {
@@ -1048,8 +1059,9 @@
       if (action === "play" && id) {
         const remoteTrack = state.catalogTracks.find(track => track.id === id);
         if (remoteTrack) {
-          if (remoteTrack.trackUrl) window.open(remoteTrack.trackUrl, "_blank", "noopener");
-          else notify("Ссылка на релиз недоступна");
+          if (remoteTrack.previewUrl) setCurrentTrack(remoteTrack);
+          else if (remoteTrack.trackUrl) window.open(remoteTrack.trackUrl, "_blank", "noopener");
+          else notify("У этого релиза нет доступного предпрослушивания");
           return;
         }
         playTrack(id);
