@@ -343,7 +343,7 @@
         for (const storefront of storefronts) {
           const url = "https://itunes.apple.com/search?term=" +
             encodeURIComponent(query.trim()) +
-            "&entity=song&country=" + storefront + "&limit=35&media=music";
+            "&entity=song&country=" + storefront + "&limit=200&media=music";
           const response = await fetch(url, { headers: { Accept: "application/json" } });
           if (!response.ok) continue;
           data = await response.json();
@@ -388,7 +388,7 @@
 
   function scheduleCatalogSearch(query) {
     clearTimeout(state.catalogTimer);
-    state.catalogTimer = setTimeout(() => searchCatalog(query), 380);
+    state.catalogTimer = setTimeout(() => searchCatalog(query), 600);
   }
 
   function renderAll() {
