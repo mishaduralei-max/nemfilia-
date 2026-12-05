@@ -902,3 +902,6 @@ input[type="file"] {
 .jamendo-key-row input{min-width:0;flex:1;padding:11px 12px;border:1px solid var(--border);border-radius:10px;outline:none;background:var(--surface-2);color:var(--text)}
 .jamendo-key-panel p{margin:9px 0 0;color:var(--muted);font-size:11px;line-height:1.45}
 .jamendo-key-panel a{color:var(--accent);text-decoration:none}
+
+.track-source-link{display:inline-block;margin-top:5px;color:var(--accent);font-size:10px;text-decoration:none;opacity:.85}
+.track-source-link:active{opacity:1}
