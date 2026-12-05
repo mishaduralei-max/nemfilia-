@@ -308,7 +308,7 @@
         ${!remote && state.selectionMode
           ? `<button data-action="select">${state.selected.has(track.id) ? "☑" : "□"}</button>`
           : !remote ? `<button data-action="delete-one" aria-label="Удалить">⋯</button>` : ""}
-        <button data-action="play" aria-label="${remote ? "Открыть релиз" : "Слушать"}">${remote ? "↗" : "▶"}</button>
+        <button data-action="play" aria-label="${remote ? (track.previewUrl ? "Предпрослушать" : "Открыть релиз") : "Слушать"}">${remote && !track.previewUrl ? "↗" : "▶"}</button>
       </div>
     `;
   }
