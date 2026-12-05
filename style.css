@@ -881,27 +881,3 @@ input[type="file"] {
 }
 
 
-/* Онлайн-каталог Jamendo */
-.online-catalog-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 28px 0 14px;
-}
-.online-catalog-heading h2 { font-size: 17px; }
-#onlineStatus { color: var(--muted); font-size: 11px; text-align: right; }
-.track-artwork { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
-
-
-
-/* Jamendo API settings */
-.jamendo-key-panel{margin:12px 0 18px;padding:14px;border:1px solid var(--border);border-radius:15px;background:var(--surface)}
-.jamendo-key-panel label{display:block;margin-bottom:8px;color:var(--muted);font-size:12px;font-weight:700}
-.jamendo-key-row{display:flex;gap:8px}
-.jamendo-key-row input{min-width:0;flex:1;padding:11px 12px;border:1px solid var(--border);border-radius:10px;outline:none;background:var(--surface-2);color:var(--text)}
-.jamendo-key-panel p{margin:9px 0 0;color:var(--muted);font-size:11px;line-height:1.45}
-.jamendo-key-panel a{color:var(--accent);text-decoration:none}
-
-.track-source-link{display:inline-block;margin-top:5px;color:var(--accent);font-size:10px;text-decoration:none;opacity:.85}
-.track-source-link:active{opacity:1}
