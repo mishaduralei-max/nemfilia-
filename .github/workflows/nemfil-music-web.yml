@@ -34,7 +34,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add nemfil-music/source
           if ! git diff --cached --quiet; then
-            git commit -m "Add Sono source for NEMFIL MUSIC web port"
+            git commit -m "Sync upstream Sono source for NEMFIL MUSIC"
             git push
           fi
 
@@ -49,6 +49,10 @@ jobs:
         working-directory: nemfil-music/source
         run: flutter create . --platforms web
 
+      - name: Generate Sono localization metadata
+        working-directory: nemfil-music/source
+        run: dart run scripts/compute_translation_progress.dart
+
       - name: Apply NEMFIL browser branding
         working-directory: nemfil-music/source
         run: |
@@ -56,8 +60,8 @@ jobs:
           from pathlib import Path
           p = Path("web/index.html")
           s = p.read_text()
+          s = s.replace("<title>Flutter Demo</title>", "<title>NEMFIL MUSIC</title>")
           s = s.replace("<title>Sono</title>", "<title>NEMFIL MUSIC</title>")
-          s = s.replace("Sono", "NEMFIL MUSIC")
           p.write_text(s)
           PY
 
@@ -67,7 +71,7 @@ jobs:
 
       - name: Build Flutter Web
         working-directory: nemfil-music/source
-        run: flutter build web --release --base-href /nemfilia-/nemfil-music/
+        run: flutter build web --release --no-wasm-dry-run --base-href /nemfilia-/nemfil-music/
 
       - name: Publish nested Pages build without touching the root site
         run: |
