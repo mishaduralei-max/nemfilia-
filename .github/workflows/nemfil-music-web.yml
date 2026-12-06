@@ -1,0 +1,81 @@
+name: NEMFIL MUSIC — Flutter Web
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/nemfil-music-web.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nemfil-music-web
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout NEMFIL repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Mirror upstream Sono source (GPL-3.0)
+        run: |
+          rm -rf /tmp/sono-upstream
+          git clone --depth 1 https://github.com/appsono/sono-new.git /tmp/sono-upstream
+          rm -rf /tmp/sono-upstream/.git
+          mkdir -p nemfil-music
+          rm -rf nemfil-music/source
+          cp -a /tmp/sono-upstream nemfil-music/source
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add nemfil-music/source
+          if ! git diff --cached --quiet; then
+            git commit -m "Add Sono source for NEMFIL MUSIC web port"
+            git push
+          fi
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.41.9"
+          channel: stable
+          cache: true
+
+      - name: Add Flutter Web platform
+        working-directory: nemfil-music/source
+        run: flutter create . --platforms web
+
+      - name: Apply NEMFIL browser branding
+        working-directory: nemfil-music/source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("web/index.html")
+          s = p.read_text()
+          s = s.replace("<title>Sono</title>", "<title>NEMFIL MUSIC</title>")
+          s = s.replace("Sono", "NEMFIL MUSIC")
+          p.write_text(s)
+          PY
+
+      - name: Resolve Flutter dependencies
+        working-directory: nemfil-music/source
+        run: flutter pub get
+
+      - name: Build Flutter Web
+        working-directory: nemfil-music/source
+        run: flutter build web --release --base-href /nemfilia-/nemfil-music/
+
+      - name: Publish nested Pages build without touching the root site
+        run: |
+          find nemfil-music -mindepth 1 -maxdepth 1 ! -name source -exec rm -rf {} +
+          cp -a nemfil-music/source/build/web/. nemfil-music/
+          touch nemfil-music/.nojekyll
+          git add nemfil-music
+          if ! git diff --cached --quiet; then
+            git commit -m "Build NEMFIL MUSIC Flutter Web"
+            git push
+          fi
