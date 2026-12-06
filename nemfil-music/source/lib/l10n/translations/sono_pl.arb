@@ -1,0 +1,148 @@
+{
+    "appName": "Sono",
+    "@appName": {
+        "description": "Application name, shown in window titles and stores"
+    },
+    "commonUnknown": "Nieznany",
+    "commonUnknownArtist": "Nieznany artysta",
+    "commonSongsCount": "{count, plural, =0{no songs} =1{1 song} other{{count} songs}}",
+    "@commonSongsCount": {
+        "description": "Number of songs for an artist/album/playlist",
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "compact"
+            }
+        }
+    },
+    "commonPlay": "Odtwórz",
+    "commonPause": "Pauza",
+    "commonShuffle": "Losowo",
+    "commonShuffleAll": "Odtwórz losowo",
+    "commonRepeat": "Powtórz",
+    "commonLike": "Polub",
+    "commonLiked": "Polubiono",
+    "commonAddToPlaylist": "Dodaj do playlistę",
+    "@commonAddToPlaylist": {
+        "description": "Tooltip on the add-to-playlist button in the queue view."
+    },
+    "navHome": "Start",
+    "commonLibrary": "Biblioteka",
+    "@commonLibrary": {
+        "description": "The user's music library. Used as the bottom navigation tab, the library page title, and a section label on the appearance settings page."
+    },
+    "navSearch": "Wyszukaj",
+    "homeActionCreatePlaylist": "Stwórz Playliste",
+    "homeHeaderNewsAndUpdates": "Wiadomości i Uaktualnienia",
+    "commonSettings": "Ustawienia",
+    "@commonSettings": {
+        "description": "Settings. Used as the settings page title and as the tooltip of the settings button in page headers."
+    },
+    "homeSectionRecentlyAdded": "Ostatnio Dodane",
+    "commonAlbums": "Albumy",
+    "@commonAlbums": {
+        "description": "Plural noun for albums. Used as a section header on the home and artist pages, as the library card and page title for all albums, and as a search filter."
+    },
+    "commonArtists": "Artyści",
+    "@commonArtists": {
+        "description": "Plural noun for artists. Used as a section header on the home page and as the library card and page title for all artists."
+    },
+    "homeGreetingEarlyBird": "Wow, Ranny Ptaszek",
+    "homeGreetingMorning": "Dzień Dobry",
+    "homeGreetingMidday": "Południe",
+    "homeGreetingAfternoon": "Popołudnie",
+    "homeGreetingEvening": "Wieczór",
+    "homeGreetingNight": "Dobranoc",
+    "homeGreetingLate": "Hej idź spać",
+    "@homeGreetingEarlyBird": {
+        "description": "Greeting shown roughly 04:00–06:00"
+    },
+    "@homeGreetingMorning": {
+        "description": "Greeting shown roughly 06:00–11:00"
+    },
+    "@homeGreetingMidday": {
+        "description": "Greeting shown roughly 11:00–14:00"
+    },
+    "@homeGreetingAfternoon": {
+        "description": "Greeting shown roughly 14:00–17:00"
+    },
+    "@homeGreetingEvening": {
+        "description": "Greeting shown roughly 17:00–20:00"
+    },
+    "@homeGreetingNight": {
+        "description": "Greeting shown roughly 20:00–24:00"
+    },
+    "@homeGreetingLate": {
+        "description": "Greeting shown roughly 00:00–04:00"
+    },
+    "homeFallbackPhrase1": "baw się dobrze robiąc cokolwiek",
+    "homeFallbackPhrase2": "miłego słuchania!",
+    "homeFallbackPhrase3": "co się dzieje dzisiaj?",
+    "homeFallbackPhrase4": "witaj ponownie :D",
+    "homeFallbackPhrase5": "b- baka!",
+    "homeFallbackPhrase6": "co dzisiaj czujemy?",
+    "homeFallbackPhrase7": "hehe >:D",
+    "homeFallbackPhrase8": "mweh :3",
+    "homeFallbackPhrase9": "kim jesteś?!",
+    "homeFallbackPhrase10": "ustaw nazwe użytkownika..",
+    "@homeFallbackPhrase1": {
+        "description": "Random subtitle shown next to the greeting when no username is set. Keep these casual/playful; match the tone, not the literal words."
+    },
+    "playerNowPlaying": "Teraz Odtwarzane",
+    "@playerNowPlaying": {
+        "description": "Used in the player top bar and on the queue view's collapse button."
+    },
+    "playerOriginAllSongs": "Wszystkie Piosenki",
+    "@playerOriginAllSongs": {
+        "description": "Fallback shown when the queue has no specific origin label (e.g. not played from an album, artist, or section)."
+    },
+    "playerTooltipSkipNext": "Następny",
+    "playerTooltipShuffleOn": "Mieszanie piosenek",
+    "playerTooltipShuffleOff": "Odtwarzanie losowe wyłączone",
+    "@playerTooltipShuffleOn": {
+        "description": "Tooltip shown when shuffle is currently active. Tapping toggles it off."
+    },
+    "@playerTooltipShuffleOff": {
+        "description": "Tooltip shown when shuffle is currently off. Tapping toggles it on."
+    },
+    "playerTooltipRepeatOff": "Powtórzenie wyłączone",
+    "playerTooltipRepeatAll": "Powtórz wszystkie",
+    "playerTooltipRepeatOne": "Powtórz raz",
+    "@playerTooltipRepeatOff": {
+        "description": "Tooltip describing the current repeat mode. Tapping cycles to the next mode."
+    },
+    "playerTooltipOpenQueue": "Otwórz kolejkę",
+    "playerTooltipOpenLyrics": "Otwórz tekst",
+    "queueLabelUpNext": "Następne",
+    "lyricsEmptyNoneFound": "Nie znaleziono tekstu :(",
+    "lyricsEmptyInstrumental": "Instrumental",
+    "lyricsEmptyNoneInVersion": "Brak tekstu na tą wersję :/",
+    "lyricsPillSynced": "Zsynchronizowano",
+    "lyricsPillStatic": "Statyczne",
+    "lyricsProviderCredit": "Tekst dostarczony przez lrclib.net",
+    "lyricsMenuTitle": "Tekst i odtwarzanie",
+    "lyricsMenuSectionLyrics": "Tekst",
+    "lyricsMenuSectionPlayback": "Odtwarzanie",
+    "lyricsMenuAdjustSync": "Ustaw synchronizacje",
+    "lyricsMenuAdjustSyncSubtitleZero": "Zmień tempo tekstu tej piosenki",
+    "lyricsMenuAdjustSyncSubtitleOffset": "Teraz {offset}",
+    "@lyricsMenuAdjustSyncSubtitleOffset": {
+        "description": "Subtitle shown when there's a non-zero sync offset. {offset} is a formatted string like '+2s' or '-500ms'.",
+        "placeholders": {
+            "offset": {
+                "type": "String",
+                "example": "+2s"
+            }
+        }
+    },
+    "lyricsMenuResetSaved": "Zresetuj zapisany tekst",
+    "lyricsMenuResetSavedSubtitle": "Wyczyść pamięć podręczną i ponownie pobierz teksty piosenek",
+    "lyricsMenuRepeatOff": "Wyłączony",
+    "lyricsMenuRepeatAll": "Powtórz wszystko",
+    "lyricsMenuRepeatOne": "Powtarzaj jeden",
+    "@lyricsMenuRepeatOff": {
+        "description": "Subtitle of the Repeat menu item showing the current mode. Noun form (state), not imperative."
+    },
+    "lyricsTooltipBackToPlayer": "Spowrotem do odtwarzacza",
+    "lyricsTooltipMore": "Więcej"
+}

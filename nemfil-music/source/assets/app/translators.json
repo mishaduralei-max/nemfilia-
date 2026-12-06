@@ -1,0 +1,88 @@
+{
+  "Belarusian": [
+    {
+      "name": "Sasha Glazko",
+      "username": "lenify",
+      "github": "1enify",
+      "codeContributor": false,
+      "profileUrl": "https://hosted.weblate.org/user/lenify/"
+    }
+  ],
+  "Belarusian (be_TARASK)": [
+    {
+      "name": "Sasha Glazko",
+      "username": "lenify",
+      "github": "1enify",
+      "codeContributor": false,
+      "profileUrl": "https://hosted.weblate.org/user/lenify/"
+    }
+  ],
+  "Estonian": [
+    {
+      "name": "Priit Jõerüüt",
+      "username": "jrthwlate",
+      "codeContributor": false,
+      "profileUrl": "https://hosted.weblate.org/user/jrthwlate/"
+    }
+  ],
+  "French": [
+    {
+      "name": "Novex",
+      "username": "novex_",
+      "github": "novexd",
+      "codeContributor": false,
+      "profileUrl": "https://hosted.weblate.org/user/novex_/"
+    },
+    {
+      "name": "Zartiny",
+      "username": "Zartiny",
+      "github": "Zartiny",
+      "codeContributor": false,
+      "profileUrl": "https://hosted.weblate.org/user/Zartiny/"
+    }
+  ],
+  "German": [
+    {
+      "name": "mathis",
+      "username": "mathiiiiiis",
+      "github": "mathiiiiiis",
+      "codeContributor": true,
+      "profileUrl": "https://hosted.weblate.org/user/mathiiiiiis/"
+    }
+  ],
+  "Kazakh": [
+    {
+      "name": "Ado Listener",
+      "username": "Ado_Listener",
+      "codeContributor": false,
+      "profileUrl": "https://hosted.weblate.org/user/Ado_Listener/"
+    }
+  ],
+  "Polish": [
+    {
+      "name": "prlz",
+      "username": "prlz",
+      "github": "praalzzzz",
+      "codeContributor": false,
+      "profileUrl": "https://hosted.weblate.org/user/prlz/"
+    }
+  ],
+  "Portuguese (Brazil)": [
+    {
+      "name": "JVVAV",
+      "username": "JVVAV",
+      "github": "JVVAV",
+      "codeContributor": false,
+      "profileUrl": "https://hosted.weblate.org/user/JVVAV/"
+    }
+  ],
+  "Ukrainian": [
+    {
+      "name": "Dan",
+      "username": "kefir2105",
+      "github": "Kefir2105",
+      "codeContributor": false,
+      "profileUrl": "https://hosted.weblate.org/user/kefir2105/"
+    }
+  ]
+}
