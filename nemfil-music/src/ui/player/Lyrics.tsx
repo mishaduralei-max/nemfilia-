@@ -7,16 +7,45 @@ import { usePlayer } from '../../store/player';
 import { useT } from '../i18n';
 import { IconNote } from '../icons';
 
+const lyricsCacheKey = (track: Track) => `nemfil-lyrics:${track.key}`;
+
+function readCachedLyrics(track: Track): Lyrics | null {
+  try {
+    const raw = localStorage.getItem(lyricsCacheKey(track));
+    return raw ? JSON.parse(raw) as Lyrics : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedLyrics(track: Track, lyrics: Lyrics) {
+  try {
+    localStorage.setItem(lyricsCacheKey(track), JSON.stringify(lyrics));
+  } catch {
+    // Storage can be full or disabled; online lyrics still work for this session.
+  }
+}
+
 export function useLyrics(track?: Track) {
   const [lyrics, setLyrics] = useState<Lyrics | null | undefined>(undefined);
   useEffect(() => {
     setLyrics(undefined);
     if (!track) return;
     let alive = true;
+    const cached = readCachedLyrics(track);
+    if (cached) setLyrics(cached);
     api
       .lyrics(track)
-      .then((l) => alive && setLyrics(l))
-      .catch(() => alive && setLyrics(null));
+      .then((l) => {
+        if (!alive) return;
+        if (l) {
+          saveCachedLyrics(track, l);
+          setLyrics(l);
+        } else if (!cached) {
+          setLyrics(null);
+        }
+      })
+      .catch(() => alive && setLyrics(cached));
     return () => {
       alive = false;
     };
