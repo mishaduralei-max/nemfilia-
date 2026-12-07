@@ -190,15 +190,16 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A nemfil-music
-          git commit -m "Replace NEMFIL MUSIC prototype with Sonara 2.0.2 base"
-          git push
+          if ! git diff --cached --quiet; then
+            git commit -m "Replace NEMFIL MUSIC prototype with Sonara 2.0.2 base"
+            git pull --rebase origin main
+            git push
+          fi
 
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: pnpm
-          cache-dependency-path: nemfil-music/pnpm-lock.yaml
 
       - name: Install pnpm
         run: |
