@@ -1,4 +1,4 @@
-name: NEMFIL MUSIC — Flutter Web
+name: NEMFIL MUSIC — build from Sonara 2.0.2
 
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  import-and-build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout NEMFIL repository
@@ -22,64 +22,141 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Mirror upstream Sono source (GPL-3.0)
+      - name: Import Sonara 2.0.2 and apply NEMFIL branding
         run: |
-          rm -rf /tmp/sono-upstream
-          git clone --depth 1 https://github.com/appsono/sono-new.git /tmp/sono-upstream
-          rm -rf /tmp/sono-upstream/.git
+          set -e
+          rm -rf /tmp/sonara-upstream
+          git clone --depth 1 --branch v2.0.2 https://github.com/Artyom151/sonara.git /tmp/sonara-upstream
+          rm -rf nemfil-music
           mkdir -p nemfil-music
-          rm -rf nemfil-music/source
-          cp -a /tmp/sono-upstream nemfil-music/source
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add nemfil-music/source
-          if ! git diff --cached --quiet; then
-            git commit -m "Sync upstream Sono source for NEMFIL MUSIC"
-            git push
-          fi
+          cp -a /tmp/sonara-upstream/. nemfil-music/
+          rm -rf nemfil-music/.git nemfil-music/.github
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: "3.41.9"
-          channel: stable
-          cache: true
-
-      - name: Add Flutter Web platform
-        working-directory: nemfil-music/source
-        run: flutter create . --platforms web
-
-      - name: Generate Sono localization metadata
-        working-directory: nemfil-music/source
-        run: dart run scripts/compute_translation_progress.dart
-
-      - name: Apply NEMFIL browser branding
-        working-directory: nemfil-music/source
-        run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("web/index.html")
+          import json
+
+          root = Path("nemfil-music")
+
+          # Give the derivative its own package identity.
+          pkg = root / "package.json"
+          data = json.loads(pkg.read_text())
+          data["name"] = "nemfil-music"
+          data["description"] = "NEMFIL MUSIC — branded music player based on Sonara 2.0.2"
+          pkg.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+
+          # Browser title and app metadata.
+          p = root / "index.html"
           s = p.read_text()
-          s = s.replace("<title>Flutter Demo</title>", "<title>NEMFIL MUSIC</title>")
-          s = s.replace("<title>Sono</title>", "<title>NEMFIL MUSIC</title>")
+          s = s.replace('<html lang="en">', '<html lang="ru">')
+          s = s.replace("<title>Sonara</title>", "<title>NEMFIL MUSIC</title>")
+          s = s.replace('href="/logo.svg"', 'href="/nemfil-logo.svg"')
           p.write_text(s)
+
+          manifest = root / "public" / "manifest.webmanifest"
+          if manifest.exists():
+              try:
+                  m = json.loads(manifest.read_text())
+                  m["name"] = "NEMFIL MUSIC"
+                  m["short_name"] = "NEMFIL"
+                  manifest.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n")
+              except Exception:
+                  pass
+
+          # App name and the splash logo accessibility labels.
+          brand = root / "src" / "ui" / "components" / "Brand.tsx"
+          s = brand.read_text()
+          s = s.replace('aria-label="Sonara"', 'aria-label="NEMFIL MUSIC"')
+          s = s.replace('aria-label="sonara"', 'aria-label="NEMFIL MUSIC"')
+          s = s.replace('stroke="#fff"', 'stroke="#a78bfa"')
+          s = s.replace('fill="#fff"', 'fill="#a78bfa"')
+          # Replace the original handwritten wordmark with the NEMFIL name, retaining the animated glow.
+          start = s.find('<svg className="splash-word"')
+          end = s.find('</svg>', start)
+          if start >= 0 and end >= 0:
+              end += len('</svg>')
+              replacement = '''<motion.div
+                className="splash-word"
+                aria-label="NEMFIL MUSIC"
+                initial={{ opacity: 0, y: 12, letterSpacing: "0.22em" }}
+                animate={{ opacity: 1, y: 0, letterSpacing: "0.08em" }}
+                transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+                style={{ color: "#fff", fontSize: "clamp(34px, 9vw, 76px)", fontWeight: 850, textAlign: "center", textShadow: "0 0 34px rgba(167,139,250,.45)" }}
+              >NEMFIL</motion.div>'''
+              s = s[:start] + replacement + s[end:]
+          brand.write_text(s)
+
+          # Desktop title bar (kept in source even though the web layout does not use it).
+          titlebar = root / "src" / "ui" / "desktop" / "TitleBar.tsx"
+          if titlebar.exists():
+              s = titlebar.read_text().replace('aria-label="Sonara"', 'aria-label="NEMFIL MUSIC"').replace('<span>Sonara</span>', '<span>NEMFIL MUSIC</span>')
+              titlebar.write_text(s)
+
+          # A restrained purple NEMFIL accent; the layout and player controls remain intact.
+          appcss = root / "src" / "styles" / "app.css"
+          s = appcss.read_text()
+          s = s.replace("--accent: #c4b5fd;", "--accent: #a78bfa;")
+          s = s.replace("--accent-rgb: 196 181 253;", "--accent-rgb: 167 139 250;")
+          s = s.replace("--accent-strong: #8b5cf6;", "--accent-strong: #7c3aed;")
+          s = s.replace("--accent-container: #4c1d95;", "--accent-container: #3b0764;")
+          s = s.replace("--accent-dark: #c4b5fd;", "--accent-dark: #a78bfa;")
+          s = s.replace("--accent-dark-rgb: 196 181 253;", "--accent-dark-rgb: 167 139 250;")
+          appcss.write_text(s)
+
+          theme = root / "src" / "styles" / "theme.css"
+          s = theme.read_text().replace("--accent: #6d28d9;", "--accent: #7c3aed;").replace("--accent-strong: #7c3aed;", "--accent-strong: #8b5cf6;")
+          theme.write_text(s)
+
+          # A new NEMFIL mark, not the original Sonara logo.
+          (root / "public" / "nemfil-logo.svg").write_text("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+          <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c4b5fd"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
+          <rect width="128" height="128" rx="34" fill="#09090d"/>
+          <path d="M31 91V37h12l42 39V37h12v54H85L43 52v39z" fill="url(#g)"/>
+          </svg>""")
           PY
 
-      - name: Resolve Flutter dependencies
-        working-directory: nemfil-music/source
-        run: flutter pub get
+          # Keep the upstream legal and attribution files, and clearly identify the derivative.
+          cat > nemfil-music/NEMFIL-CHANGES.md <<'EOF'
+          # NEMFIL MUSIC changes
 
-      - name: Build Flutter Web
-        working-directory: nemfil-music/source
-        run: flutter build web --release --no-wasm-dry-run --base-href /nemfilia-/nemfil-music/
+          NEMFIL MUSIC is a derivative build of Sonara 2.0.2.
+          The upstream source is licensed under Apache License 2.0; see LICENSE and NOTICE.
+          Original copyright and attribution notices are retained.
 
-      - name: Publish nested Pages build without touching the root site
+          Changes in this derivative:
+          - Rebranded the browser app as NEMFIL MUSIC.
+          - Added a NEMFIL logo and wordmark.
+          - Adjusted the accent palette and splash screen.
+          - Kept the upstream player, catalogue integrations, and application logic.
+          EOF
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A nemfil-music
+          git commit -m "Replace NEMFIL MUSIC prototype with Sonara 2.0.2 base"
+          git push
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: nemfil-music/pnpm-lock.yaml
+
+      - name: Install pnpm
         run: |
-          find nemfil-music -mindepth 1 -maxdepth 1 ! -name source -exec rm -rf {} +
-          cp -a nemfil-music/source/build/web/. nemfil-music/
-          touch nemfil-music/.nojekyll
-          git add nemfil-music
-          if ! git diff --cached --quiet; then
-            git commit -m "Build NEMFIL MUSIC Flutter Web"
-            git push
-          fi
+          corepack enable
+          corepack prepare pnpm@11.20.0 --activate
+
+      - name: Install dependencies and build web app
+        working-directory: nemfil-music
+        run: |
+          pnpm install --no-frozen-lockfile
+          pnpm build
+
+      - name: Upload web build for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: nemfil-music-web
+          path: nemfil-music/dist/
+          if-no-files-found: error
