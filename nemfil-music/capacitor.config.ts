@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'app.sonara.music',
-  appName: 'Sonara',
+  appId: 'app.nemfil.music',
+  appName: 'NEMFIL MUSIC',
   webDir: 'dist',
   backgroundColor: '#000000',
   loggingBehavior: 'production',
