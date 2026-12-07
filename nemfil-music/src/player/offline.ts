@@ -63,14 +63,19 @@ interface OfflineState {
 export const useOffline = create<OfflineState>(() => ({ items: {}, queue: [], failed: [], ready: false }));
 
 /** Load the list once at startup. */
-export async function initOffline() {
-  try {
-    const all = await tx<OfflineEntry[]>(META, 'readonly', (s) => s.getAll());
-    useOffline.setState({ items: Object.fromEntries(all.map((e) => [e.track.key, e])), ready: true });
-  } catch (e) {
-    console.warn('[offline] unavailable', e);
-    useOffline.setState({ ready: true });
-  }
+let initPromise: Promise<void> | null = null;
+export function initOffline(): Promise<void> {
+  if (initPromise) return initPromise;
+  initPromise = (async () => {
+    try {
+      const all = await tx<OfflineEntry[]>(META, 'readonly', (s) => s.getAll());
+      useOffline.setState({ items: Object.fromEntries(all.map((e) => [e.track.key, e])), ready: true });
+    } catch (e) {
+      console.warn('[offline] unavailable', e);
+      useOffline.setState({ ready: true });
+    }
+  })();
+  return initPromise;
 }
 
 export const isDownloaded = (key: string) => !!useOffline.getState().items[key];
@@ -88,6 +93,7 @@ let playingUrls: string[] = [];
  * (hls.js reads them). Null when the track is not downloaded.
  */
 export async function offlinePlayback(key: string): Promise<OfflinePlayback | null> {
+  await initOffline();
   if (!isDownloaded(key)) return null;
   const f = await tx<{ audio?: Blob; hls?: StoredHls } | undefined>(FILES, 'readonly', (s) => s.get(key)).catch(() => undefined);
   const made: string[] = [];
