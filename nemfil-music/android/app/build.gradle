@@ -12,7 +12,7 @@ android {
     namespace = "app.sonara.music"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "app.sonara.music"
+        applicationId "app.nemfil.music"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 2000299
