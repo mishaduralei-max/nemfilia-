@@ -1,0 +1,130 @@
+/* Liquid Glass optics: one cached displacement/light/alpha map per surface. */
+.glass {
+  --g-radius: 999px;
+  --lg-blur: 8px;
+  --lg-tint: rgb(var(--fg-rgb) / 0.055);
+  --lg-alpha: 1;
+  --lg-pad: 0px;
+  position: relative;
+  border-radius: var(--g-radius);
+  background: none;
+}
+
+.glass > .lg-layer {
+  position: absolute;
+  inset: var(--lg-pad);
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--lg-tint);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+:root:not([data-lg='svg']) .glass,
+.glass:not([data-lg]) {
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(145%);
+  backdrop-filter: blur(var(--lg-blur)) saturate(145%);
+  background: var(--lg-tint);
+}
+
+:root[data-lg='svg'] .glass[data-lg] {
+  overflow: clip;
+  overflow-clip-margin: 3px;
+}
+
+:root[data-lg='svg'] .glass[data-lg]:not(.btn.primary) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: none;
+}
+
+:root:not([data-lg='svg']) .glass > .lg-layer {
+  display: none;
+}
+
+.glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.28),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.1),
+    inset 0 -5px 12px rgb(0 0 0 / 0.04);
+}
+
+:root[data-lg='svg'] .glass[data-lg]::before {
+  display: none;
+}
+
+/* Moving the page under SVG backdrop filters is expensive. The same tint and blur stay visible
+   while scrolling; refraction returns automatically after the last frame. */
+:root[data-scrolling='1'] .glass > .lg-layer {
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(145%) !important;
+  backdrop-filter: blur(var(--lg-blur)) saturate(145%) !important;
+  background: var(--lg-tint) !important;
+}
+
+:root[data-scrolling='1'] .glass::before {
+  display: block;
+}
+
+:root[data-lg='0'] .glass,
+:root[data-lg='0'] .glass:not([data-lg]) {
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  background: rgb(var(--glass-tint-rgb) / 0.5);
+}
+
+.glass > :not(.lg-layer) {
+  position: relative;
+}
+
+.glass.dark {
+  --lg-tint: rgb(12 12 14 / 0.38);
+}
+
+.glass.clear {
+  --lg-tint: rgb(var(--fg-rgb) / 0.02);
+  --lg-blur: 5px;
+}
+
+:root[data-glass='tinted'] .glass {
+  --lg-tint: rgb(var(--glass-tint-rgb) / 0.4);
+  --lg-blur: 12px;
+}
+
+.glass.refract {
+  --lg-strength: 1;
+}
+
+.glass-press {
+  transition:
+    transform 0.35s cubic-bezier(0.2, 1.4, 0.4, 1),
+    filter 0.25s ease;
+  will-change: transform;
+}
+
+.glass-press:active {
+  transform: scale(1.08);
+}
+
+.glass-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  color: var(--text);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass > .lg-layer {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: rgb(var(--glass-tint-rgb) / 0.92);
+  }
+}

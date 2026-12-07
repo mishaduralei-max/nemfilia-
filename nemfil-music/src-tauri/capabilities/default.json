@@ -1,0 +1,87 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Sonara main window",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-start-dragging",
+    "core:window:allow-close",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-minimize",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://*"
+        },
+        {
+          "url": "http://*"
+        },
+        {
+          "url": "mailto:*"
+        }
+      ]
+    },
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://soundcloud.com/*"
+        },
+        {
+          "url": "https://*.soundcloud.com/*"
+        },
+        {
+          "url": "https://*.soundcloud.cloud/*"
+        },
+        {
+          "url": "https://*.sndcdn.com/*"
+        },
+        {
+          "url": "https://*.youtube.com/*"
+        },
+        {
+          "url": "https://youtube.com/*"
+        },
+        {
+          "url": "https://*.googlevideo.com/*"
+        },
+        {
+          "url": "https://*.ytimg.com/*"
+        },
+        {
+          "url": "https://*.googleapis.com/*"
+        },
+        {
+          "url": "https://lrclib.net/*"
+        },
+        {
+          "url": "https://api.deezer.com/*"
+        },
+        {
+          "url": "https://api.music.yandex.net/*"
+        },
+        {
+          "url": "https://*.mds.yandex.net/*"
+        },
+        {
+          "url": "https://*.dzcdn.net/*"
+        },
+        {
+          "url": "https://lyrics-api.boidu.dev/*"
+        },
+        {
+          "url": "https://music.youtube.com/*"
+        },
+        {
+          "url": "https://*.googleusercontent.com/*"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1186 @@
+/* Splash */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: #000;
+  overflow: hidden;
+}
+.splash-glow {
+  position: absolute;
+  width: 120vmax;
+  height: 120vmax;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--accent-rgb) / 0.22), rgb(var(--accent-rgb) / 0.05) 55%, transparent 70%);
+  filter: blur(20px);
+}
+.splash-word {
+  position: relative;
+  width: min(78vw, 640px);
+  height: auto;
+  overflow: visible;
+}
+
+/* Skeleton */
+.sk {
+  flex: none;
+  background: linear-gradient(100deg, rgb(var(--fg-rgb) / 0.05) 30%, rgb(var(--fg-rgb) / 0.11) 50%, rgb(var(--fg-rgb) / 0.05) 70%);
+  background-size: 300% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* "See all" grids */
+.all-grid {
+  display: grid;
+  gap: 14px;
+  padding: 0 var(--gutter);
+}
+.all-grid.trend {
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  justify-items: center;
+}
+.all-grid.mixes {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+}
+.all-grid.mixes .mix-card {
+  width: 100%;
+}
+
+.sheet-lyrics {
+  height: 100%;
+  padding-top: 20vh;
+}
+.sheet-lyrics p {
+  font-size: 24px;
+}
+
+.cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+button:disabled {
+  cursor: default;
+}
+.btn:disabled {
+  opacity: 0.5;
+}
+
+/* Android: Material You also colors controls and selection highlights. */
+:root[data-platform='android'] .track-row.playing .track-title,
+:root[data-platform='android'] .tab.active {
+  color: var(--accent);
+}
+:root[data-platform='android'] .tab-lens {
+  background: rgb(var(--accent-rgb) / 0.18);
+}
+:root[data-platform='android'] .seg-lens {
+  background: rgb(var(--accent-rgb) / 0.22);
+}
+
+::selection {
+  background: rgb(var(--accent-rgb) / 0.4);
+}
+
+/* Balanced / low: the full-screen player backdrop uses soft radial masks instead of
+   very expensive 70–80px filter blurs. */
+:root:not([data-perf='high']) .splash-glow {
+  filter: none;
+}
+/* Long lists: skip layout/paint for off-screen rows. */
+.track-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 52px;
+}
+
+/* Dynamic Island player (Settings → Island player) */
+.island {
+  position: fixed;
+  z-index: 70;
+  top: calc(var(--sat) + 8px);
+  left: 50%;
+  translate: -50% 0;
+  background: #000;
+  color: #fff;
+  box-shadow: 0 0 0 0.5px rgb(var(--fg-rgb) / 0.08), 0 12px 30px -8px rgb(0 0 0 / 0.7);
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    width 0.42s cubic-bezier(0.2, 1.15, 0.35, 1),
+    height 0.42s cubic-bezier(0.2, 1.15, 0.35, 1),
+    border-radius 0.35s ease;
+}
+.island:not(.open) {
+  height: 40px;
+  /* Fits its content (track name, update text) up to a cap; animated by the layout spring. */
+  width: max-content;
+  /* Wider floor for a track: short titles keep a comfortable pill instead of a sliver. */
+  min-width: min(64vw, 240px);
+  max-width: min(80vw, 330px);
+}
+.island.open {
+  width: min(92vw, 380px);
+  height: 238px;
+  min-width: min(80vw, 320px);
+  cursor: default;
+}
+.island-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 69;
+  /* colour animated in IslandPlayer (never opacity: see Sheet) */
+}
+.island-compact {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 14px 0 7px;
+}
+.island-art {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  overflow: hidden;
+  flex: none;
+  background: #1c1c1e;
+}
+.island-art.small {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+.island-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.island-expanded {
+  position: relative;
+  padding: 18px 18px 14px;
+  isolation: isolate;
+}
+/* The cover, blurred and dimmed behind the open card, as in the full-screen player. */
+.island-backdrop {
+  position: absolute;
+  inset: -20px;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.island-backdrop img,
+.island-backdrop .art-fallback {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(1.2);
+  transform: scale(1.08);
+  opacity: 0.3;
+}
+.island-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.25), rgb(0 0 0 / 0.7));
+}
+.island-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+.island-meta {
+  flex: 1;
+  min-width: 0;
+}
+.island-title {
+  font-size: 15px;
+  font-weight: 650;
+}
+.island-artist {
+  font-size: 12.5px;
+  color: rgb(var(--fg-rgb) / 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.island .scrub {
+  margin-top: 10px;
+}
+.island .times {
+  color: rgb(var(--fg-rgb) / 0.45);
+}
+.island-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 34px;
+  margin-top: 2px;
+}
+.island-controls button {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  transition: transform 0.3s var(--ease-spring), background-color 0.2s;
+}
+.island-controls button:active {
+  transform: scale(0.88);
+  background: rgb(var(--fg-rgb) / 0.1);
+}
+/* Room for the island above screen titles. */
+:root[data-island='1'] .screen {
+  padding-top: calc(var(--sat) + 58px);
+}
+
+:root[data-island='1'] .nav-bar {
+  top: calc(-1 * var(--sat) - 58px);
+  margin-top: calc(-1 * var(--sat) - 58px);
+  padding-top: calc(var(--sat) + 54px);
+}
+.island-play {
+  background: rgb(var(--fg-rgb) / 0.08);
+}
+
+/* Desktop: the island lives in the title bar and replaces the player bar. */
+.island.desk {
+  top: 5px;
+  /* Centre over the content panel, not the whole window (rail is 76px). */
+  left: calc(50% + 32px);
+  z-index: 90;
+}
+.island.desk:not(.open) {
+  height: 30px;
+  width: max-content;
+  max-width: 300px;
+}
+.island.desk.open {
+  width: min(420px, calc(100vw - 120px));
+  height: 224px;
+}
+.island.desk .island-compact {
+  height: 30px;
+  gap: 10px;
+  padding: 0 12px 0 4px;
+}
+.island.desk .island-art.small {
+  width: 22px;
+  height: 22px;
+}
+.island-line {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgb(var(--fg-rgb) / 0.85);
+}
+.island.desk .island-expanded {
+  padding: 16px 18px 12px;
+}
+.island.desk .island-art:not(.small),
+.island.desk .island-meta {
+  cursor: pointer;
+}
+.island-extras {
+  display: flex;
+  gap: 2px;
+}
+.island-small {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: rgb(var(--fg-rgb) / 0.6);
+  transition: color 0.2s, background-color 0.2s, transform 0.3s var(--ease-spring);
+}
+@media (hover: hover) and (pointer: fine) {
+  .island-small:hover,
+  .island.desk .island-controls button:not(.island-small):hover {
+    color: #fff;
+    background: rgb(var(--fg-rgb) / 0.08);
+  }
+}
+.island-small:active {
+  transform: scale(0.88);
+}
+.island-small.on {
+  color: var(--accent);
+}
+.island-small.liked {
+  color: var(--red);
+}
+.island.desk .island-controls {
+  gap: 18px;
+}
+ .island-volume {
+  margin-top: 6px;
+  padding: 0 4px;
+}
+.island-volume .slider-rail {
+  height: 4px;
+  margin-top: -2px;
+}
+.island-volume .slider-knob {
+  width: 20px;
+  height: 12px;
+  margin: -6px 0 0 -10px;
+  border-radius: 6px;
+}
+:root[data-island='desk'] .island-scrim {
+  background: transparent;
+}
+/* No bottom bar in island mode: the content panel takes its row. */
+.app.desk.island-mode .main {
+  grid-row: 2 / 4;
+  margin-bottom: 12px;
+}
+
+/* Handoff: continue what another device played */
+.handoff {
+  position: fixed;
+  z-index: 75;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--sab) + var(--tabbar-h) + var(--mini-h) + 26px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 10px;
+  --g-radius: 22px;
+}
+:root[data-island='1'] .handoff {
+  bottom: calc(var(--sab) + var(--tabbar-h) + 22px);
+}
+.app.desk .handoff {
+  left: auto;
+  right: 24px;
+  bottom: 120px;
+  width: 380px;
+}
+:root[data-island='desk'] .handoff {
+  bottom: 24px;
+}
+.handoff-art {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.handoff-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.handoff-text {
+  flex: 1;
+  min-width: 0;
+}
+.handoff-text small,
+.handoff-text b,
+.handoff-text span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.handoff-text small {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.handoff-text b {
+  font-size: 14px;
+  margin-top: 1px;
+}
+.handoff-text span {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.handoff-go {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg);
+  transition: transform 0.3s var(--ease-spring);
+}
+.handoff-go:active {
+  transform: scale(0.9);
+}
+.handoff-close {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--text-2);
+}
+
+/* Artist page: the photo fills the top as a backdrop, the name sits over its lower edge. */
+.artist-hero {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: min(68vh, 440px);
+  margin: 0 calc(var(--gutter) * -1) 8px;
+  padding: 0 var(--gutter) 18px;
+  overflow: hidden;
+  color: #fff;
+}
+.artist-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--surface-2);
+}
+.artist-backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+}
+.artist-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0) 35%, rgb(0 0 0 / 0.55) 70%, var(--bg) 100%);
+}
+.artist-hero-body {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+}
+.artist-hero h1 {
+  margin: 0;
+  font-size: clamp(34px, 9vw, 52px);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.35);
+}
+.artist-hero p {
+  margin: 6px 0 16px;
+  color: rgb(255 255 255 / 0.78);
+  font-size: 14px;
+  font-weight: 500;
+}
+.artist-actions {
+  display: flex;
+  gap: 10px;
+  max-width: 440px;
+}
+.artist-actions .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 999px;
+}
+.artist-albums,
+.artist-similar {
+  padding: 0 var(--gutter);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 18px 16px;
+}
+.artist-similar {
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 16px 12px;
+}
+.artist-albums .album-card,
+.artist-similar .artist-card {
+  width: auto;
+}
+.artist-photo img,
+.album-art img,
+.artist-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.album-card {
+  width: 140px;
+  flex: none;
+  text-align: left;
+}
+.album-art {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface-2);
+  margin-bottom: 6px;
+}
+.artist-card {
+  width: 104px;
+  flex: none;
+  text-align: center;
+}
+.artist-avatar {
+  width: 100%;
+  aspect-ratio: 1;
+  margin: 0 auto 8px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.artist-card .track-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Artist names that open the artist page. */
+button.link {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  text-align: inherit;
+  font: inherit;
+  color: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+button.link:hover {
+  text-decoration: underline;
+}
+
+/* The update card in the island is only as wide as its text: no track-length minimum. */
+.island.is-update:not(.open),
+.island.is-update.open {
+  min-width: 0;
+}
+
+/* Update notice (UpdateNotice.tsx): glass card at the top, or the island's update state */
+.update-notice {
+  position: fixed;
+  z-index: 140;
+  top: calc(var(--sat) + 10px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 24px));
+  padding: 10px 12px;
+  --g-radius: 26px;
+  --lg-tint: rgb(var(--elevated-rgb) / 0.78);
+  --lg-blur: 24px;
+}
+.update-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.update-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.update-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  color: inherit;
+}
+.update-text b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.update-text small {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.update-get {
+  flex: none;
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.update-get:active {
+  transform: scale(0.95);
+}
+.update-close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  background: rgb(120 120 128 / 0.28);
+}
+.island-update-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.island-update .island-line {
+  flex: 1;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.island-update-open {
+  padding: 16px 16px 12px;
+}
+.island-update-open .update-text small {
+  color: rgb(var(--fg-rgb) / 0.6);
+}
+.island-update-later {
+  display: block;
+  margin: 10px auto 0;
+  padding: 4px 12px;
+  font-size: 13px;
+  color: rgb(var(--fg-rgb) / 0.6);
+}
+
+/* Volume in the full-screen player (phones and desktop) */
+
+/* Island: headphones connected (IslandPlayer → IslandDevice), like the iOS live activity */
+.island.is-device {
+  z-index: 75; /* over the full-screen player too */
+  cursor: pointer;
+}
+.island.is-device:not(.open) {
+  height: 64px;
+  width: max-content;
+  min-width: min(86vw, 330px);
+  max-width: min(94vw, 390px);
+}
+.island.is-device.desk:not(.open) {
+  height: 50px;
+  min-width: 300px;
+  max-width: 420px;
+}
+.island-device {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  padding: 0 12px 0 14px;
+}
+.island.desk .island-device {
+  gap: 10px;
+  padding: 0 10px 0 12px;
+}
+.island-device-art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.45));
+}
+.island-device-photo {
+  display: block;
+  object-fit: contain;
+}
+.island-device-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.island-device-text small {
+  font-size: 12.5px;
+  color: rgb(var(--fg-rgb) / 0.55);
+}
+.island-device-text b {
+  font-size: 15.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.island.desk .island-device-text small {
+  font-size: 11px;
+}
+.island.desk .island-device-text b {
+  font-size: 13.5px;
+}
+.island-device-battery {
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.battery-ring-num {
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Equalizer (EqPanel) */
+.eq-bands {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 2px;
+  padding: 14px 10px 8px;
+}
+.eq-band {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.eq-db,
+.eq-hz {
+  font-size: 10.5px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Island: short notices and background activities (IslandNotice.tsx) */
+.island.is-notice {
+  cursor: pointer;
+}
+.island.is-notice:not(.open) {
+  height: 44px;
+  min-width: min(64vw, 240px);
+  max-width: min(90vw, 360px);
+}
+.island.is-notice.desk:not(.open) {
+  height: 38px;
+  min-width: 220px;
+}
+.island-notice {
+  gap: 10px;
+  padding: 0 16px 0 8px;
+  height: 100%;
+}
+.island-notice-dot {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.island-notice-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+.island-notice-text b {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.island-notice-text small {
+  font-size: 11px;
+  color: rgb(var(--fg-rgb) / 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+}
+.island-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.island-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgb(var(--fg-rgb) / 0.85);
+  font-variant-numeric: tabular-nums;
+}
+.island-chip i {
+  font-style: normal;
+}
+
+/* Playback speed in the full-screen player (ui/components/Player.tsx). */
+/* After iOS 26 Podcasts (ui/components/SpeedControl.tsx): a glass chip opens presets and a dial. */
+.speed { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.speed-chip { height: 36px; min-width: 84px; padding: 0 20px; border: 0; color: inherit; cursor: pointer; font: inherit; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.speed-panel { width: min(100%, 320px); padding: 8px; border-radius: 28px; display: flex; flex-direction: column; gap: 8px; }
+.speed-presets { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); height: 40px; border-radius: 999px; background: rgba(127, 127, 127, 0.16); touch-action: none; user-select: none; cursor: pointer; }
+.speed-preset { position: relative; display: grid; place-items: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; opacity: 0.7; transition: opacity 0.2s; }
+.speed-preset.on { opacity: 1; }
+.speed-preset > span { position: relative; z-index: 1; }
+.speed-thumb { position: absolute; inset: 3px; border-radius: 999px; background: rgb(var(--fg-rgb) / 0.24); box-shadow: inset 0 0 0 1px rgb(var(--fg-rgb) / 0.3), 0 2px 10px rgba(0, 0, 0, 0.2); backdrop-filter: blur(10px); }
+.speed-dial { position: relative; height: 34px; overflow: hidden; touch-action: none; user-select: none; cursor: grab; outline: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
+.speed-dial:active { cursor: grabbing; }
+.speed-ticks { position: absolute; left: 50%; top: 0; height: 100%; }
+.speed-ticks i { position: absolute; top: 50%; width: 2px; height: 10px; margin: -5px 0 0 -1px; border-radius: 1px; background: currentColor; opacity: 0.3; }
+.speed-ticks i.major { height: 18px; margin-top: -9px; opacity: 0.55; }
+.speed-needle { position: absolute; left: 50%; top: 4px; bottom: 4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--accent); }
+.player-censor { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 4px 4px 0; padding: 12px 4px 2px; border-top: 0.5px solid rgb(var(--fg-rgb) / 0.16); }
+.player-censor > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.player-censor b { font-size: 14px; font-weight: 600; }
+.player-censor small { max-width: 190px; font-size: 10.5px; line-height: 1.3; color: rgb(var(--fg-rgb) / 0.58); }
+
+/* Listening statistics on the profile (ui/components/ListeningStats.tsx). */
+.stats-empty { opacity: 0.6; margin: 4px 0 0; }
+.stats-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.stats-tile { padding: 12px 10px; border-radius: 18px; text-align: center; display: flex; flex-direction: column; gap: 4px; }
+.stats-tile b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.stats-tile small { opacity: 0.6; font-size: 12px; }
+.stats-bars { margin-top: 12px; padding: 14px 12px 10px; border-radius: 18px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; }
+.stats-day { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 110px; }
+.stats-bar-track { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.stats-bar { width: 70%; min-height: 2px; border-radius: 6px; background: var(--accent); }
+.stats-day small { opacity: 0.6; font-size: 11px; text-transform: capitalize; }
+.stats-subhead { margin: 14px 0 6px; font-size: 15px; }
+.stats-top { list-style: none; margin: 0; padding: 0; }
+.stats-top li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(127, 127, 127, 0.18); }
+.stats-top li small { opacity: 0.6; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Full-screen player footer: the buttons shrink with the window instead of being cut off at the edges. */
+
+/* Replies to comments (ui/account/Comments.tsx). */
+.comment.comment-reply { margin-left: 44px; }
+.comment-actions { display: flex; align-items: center; gap: 12px; }
+.comment-reply-btn { font-size: 12px; opacity: 0.6; background: none; border: 0; color: inherit; padding: 2px 0; cursor: pointer; }
+.composer-reply { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 12px; font-size: 12px; opacity: 0.85; }
+.composer-reply button { background: none; border: 0; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; padding: 0 4px; }
+
+/* Island notices, aligned: one centred row, the text trimmed with an ellipsis, a width that follows the window. */
+.island.is-notice:not(.open) {
+  height: 44px;
+  width: max-content;
+  min-width: min(70vw, 240px);
+  max-width: min(90vw, 340px);
+}
+.island.is-notice.desk:not(.open) {
+  height: 38px;
+  min-width: min(60vw, 240px);
+  max-width: min(80vw, 340px);
+}
+.island-notice {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 16px 0 8px;
+}
+.island-notice-dot {
+  margin: 0;
+}
+.island-notice-text {
+  flex: 1;
+  min-width: 0;
+  justify-content: center;
+  gap: 1px;
+}
+.island-notice-text b,
+.island-notice-text small {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.island-notice-text small {
+  max-width: 100%;
+}
+
+/* Notices are as wide as their text, with the same inset on both sides. */
+.island.is-notice:not(.open) {
+  min-width: 0;
+  width: max-content;
+}
+.island.is-notice.desk:not(.open) {
+  min-width: 0;
+}
+.island-notice {
+  padding: 0 18px;
+}
+
+/* Equalizer, restyled: a soft card with the bands, values above and frequencies below. */
+.eq-bands {
+  margin: 8px 12px 10px;
+  padding: 14px 6px 10px;
+  border-radius: 18px;
+  background: rgb(127 127 127 / 0.09);
+  gap: 0;
+}
+/* Bands drawn in the app's slider style: a rail, an accent fill from the zero line and a white knob. */
+.eq-track {
+  position: relative;
+  width: 36px;
+  height: 150px;
+  touch-action: none;
+  cursor: pointer;
+  outline: none;
+  border-radius: 18px;
+}
+.eq-track:focus-visible .eq-knob {
+  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.6), 0 2px 8px rgb(0 0 0 / 0.25);
+}
+.eq-rail,
+.eq-fill {
+  position: absolute;
+  left: 50%;
+  width: 6px;
+  margin-left: -3px;
+  border-radius: 3px;
+}
+.eq-rail {
+  top: 0;
+  bottom: 0;
+  background: rgb(120 120 128 / 0.32);
+}
+.eq-fill {
+  background: var(--accent);
+}
+.eq-zero {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 1px;
+  margin-left: -7px;
+  background: var(--text-2);
+  opacity: 0.6;
+}
+.eq-knob {
+  position: absolute;
+  left: 50%;
+  width: 30px;
+  height: 18px;
+  margin: -9px 0 0 -15px;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+}
+.eq-db {
+  min-height: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.eq-hz {
+  opacity: 0.7;
+  font-size: 10px;
+}
+.eq-adaptive-hint {
+  padding: 0 16px 6px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+/* Buttons in the iOS 26 manner: tall capsules, a wide hit area, a soft glass fill, clear weight. */
+.btn {
+  height: 54px;
+  min-height: 54px;
+  padding: 0 28px;
+  border-radius: 999px;
+  --g-radius: 999px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  flex: 1 1 auto;
+}
+.btn.primary,
+.btn.tonal {
+  border-radius: 999px;
+}
+.btn.tonal {
+  background: rgb(var(--fg-rgb) / 0.12);
+  box-shadow: inset 0 0.5px 0 rgb(var(--fg-rgb) / 0.18), 0 6px 18px -10px rgb(0 0 0 / 0.5);
+}
+
+.btn.small {
+  height: 42px;
+  min-height: 42px;
+  padding: 0 22px;
+  font-size: 15px;
+}
+.wave-mood { display: flex; flex-direction: column; gap: 8px; margin: 10px 16px; }
+.wave-discovery { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+.why-scrim { position: fixed; inset: 0; z-index: 9400; background: rgb(0 0 0 / 0.4); display: grid; place-items: center; padding: 16px; }
+.why-sheet { width: min(92vw, 400px); padding: 18px; border-radius: 24px; display: flex; flex-direction: column; gap: 12px; }
+.why-title { font-weight: 650; font-size: 17px; }
+.why-track { font-size: 13px; opacity: 0.7; margin: 0; }
+.why-reason { font-size: 15px; margin: 0; }
+.why-sub { font-size: 12px; opacity: 0.6; }
+.why-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lyric-word { transition: opacity 0.2s; opacity: 0.45; }
+.lyric-word.on { opacity: 1; }
+/* Wave mood sliders: the volume slider look, with the two ends labelled. */
+.wave-slider { margin: 2px 0; }
+.wave-end { font-size: 12px; opacity: 0.7; white-space: nowrap; }
+.queue-grip {
+  flex: none;
+  width: 32px;
+  height: 36px;
+  color: var(--text-2);
+  font-size: 22px;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.queue-grip:active { cursor: grabbing; }
+.queue-dragging { background: rgb(var(--fg-rgb) / 0.1); }
+.queue-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.queue-undo span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.queue-undo button { flex: none; color: var(--accent); font-weight: 600; }
+
+/* Profile: banner and page background (Steam-style), avatar frames, the look sheet, the stats entry. */
+.profile-page { isolation: isolate; }
+.profile-bg { position: absolute; inset: 0 0 auto 0; height: 340px; z-index: -1; background-size: cover; background-position: center; filter: blur(34px) saturate(1.2); opacity: 0.55; mask-image: linear-gradient(#000 40%, transparent); -webkit-mask-image: linear-gradient(#000 40%, transparent); pointer-events: none; }
+.profile-banner { position: relative; height: 190px; margin: 0 16px; border-radius: 28px; }
+.app.desk .profile-banner { height: 240px; margin: 0 var(--gutter); }
+.profile-gear { position: absolute; top: 12px; right: 12px; }
+.profile-page .profile-head { position: relative; margin-top: -60px; }
+.profile-page .signin-card { margin-top: 18px; }
+.profile-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.profile-frame { display: inline-block; border-radius: 50%; padding: 4px; background: var(--bg); }
+.profile-frame.frame-1 { background: linear-gradient(135deg, #c4b5fd, #f0abfc); }
+.profile-frame.frame-2 { background: conic-gradient(#f43f5e, #f59e0b, #84cc16, #06b6d4, #6366f1, #f43f5e); }
+.profile-frame.frame-3 { background: linear-gradient(135deg, #facc15, #b45309); }
+.profile-frame.frame-4 { background: linear-gradient(135deg, #34d399, #0d9488); }
+.profile-frame.frame-5 { background: linear-gradient(135deg, #fb923c, #dc2626); }
+.look { display: flex; flex-direction: column; gap: 10px; padding: 4px 4px 16px; }
+.look-label { font-size: 13px; font-weight: 600; opacity: 0.7; margin-top: 6px; }
+.look-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.look-swatch { width: 44px; height: 44px; border-radius: 50%; border: 2px solid transparent; display: grid; place-items: center; color: #fff; cursor: pointer; }
+.look-swatch.on { border-color: var(--accent); }
+.look-swatch:disabled { opacity: 0.35; cursor: default; }
+.look-art { background: repeating-linear-gradient(45deg, rgb(127 127 127 / 0.25) 0 6px, rgb(127 127 127 / 0.1) 6px 12px); }
+.look-hint { font-size: 12px; opacity: 0.6; }
+.look-frames { gap: 12px; }
+.look-frame-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; color: inherit; font-size: 12px; cursor: pointer; padding: 6px; border-radius: 14px; }
+.look-frame-pick.on { background: rgb(127 127 127 / 0.16); }
+.stats-entry { width: calc(100% - 32px); margin: 12px 16px 0; padding: 14px 16px; border-radius: 18px; display: flex; align-items: center; justify-content: space-between; color: inherit; font: inherit; font-weight: 600; border: 0; cursor: pointer; }
+
+/* Listen together sheet (ui/components/TogetherSheet.tsx). */
+.together { display: flex; flex-direction: column; gap: 12px; padding: 4px 4px 16px; align-items: stretch; }
+.together-hint, .together-role { font-size: 13px; opacity: 0.7; margin: 0; }
+.together-code { font-size: 34px; font-weight: 700; letter-spacing: 0.2em; text-align: center; font-variant-numeric: tabular-nums; padding: 10px 0; }
+.together-join { display: flex; gap: 8px; }
+.together-input { flex: 1; min-width: 0; height: 44px; border-radius: 14px; border: 0; padding: 0 14px; background: rgb(127 127 127 / 0.16); color: inherit; font: inherit; letter-spacing: 0.15em; text-transform: uppercase; }
+
+.look-photo {
+  background: rgb(var(--fg-rgb) / 0.1) center / cover no-repeat;
+  color: var(--text-2);
+}
+.look-photo.on {
+  color: #fff;
+}
+.profile-banner {
+  overflow: hidden;
+  isolation: isolate;
+}
+.banner-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  transform-origin: center;
+}
+.banner-editor {
+  position: relative;
+  touch-action: none;
+  cursor: grab;
+  border-radius: 24px;
+  overflow: hidden;
+}
+.banner-editor.active {
+  cursor: grabbing;
+}
+.banner-preview {
+  position: relative;
+  height: 150px;
+  border-radius: 24px;
+}
+.banner-editor-hint {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: #fff;
+  background: rgb(0 0 0 / 0.45);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.banner-zoom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 15px;
+  color: var(--text-2);
+}
+.banner-zoom input {
+  flex: 1;
+  accent-color: var(--accent);
+}
+.look-remove {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.look-video {
+  background: linear-gradient(135deg, #1d1d24, #0c0c10);
+  color: #fff;
+  font-size: 14px;
+}
+.look-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}

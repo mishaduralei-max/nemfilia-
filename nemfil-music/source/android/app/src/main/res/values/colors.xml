@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-  <color name="ic_launcher_background">#ff4893</color>
-    <color name="widget_now_playing_tint">#d9ffffff</color>
-    <color name="widget_overlay_icon">#f2ffffff</color>
-    <color name="widget_overlay_scrim">#59000000</color>
-</resources>
