@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: nemfil-music
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: nemfil-music
+    buildCommand: corepack enable && corepack prepare pnpm@11.20.0 --activate && pnpm install --no-frozen-lockfile && pnpm build
+    startCommand: pnpm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.16.0
+      - key: HOST
+        value: 0.0.0.0
+      - key: NODE_ENV
+        value: production
