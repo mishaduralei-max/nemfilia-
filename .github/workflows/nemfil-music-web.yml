@@ -107,6 +107,63 @@ jobs:
           s = theme.read_text().replace("--accent: #6d28d9;", "--accent: #7c3aed;").replace("--accent-strong: #7c3aed;", "--accent-strong: #8b5cf6;")
           theme.write_text(s)
 
+          # Remove the upstream author's personal payment details from this derivative.
+          support = root / "src" / "ui" / "components" / "SupportSheet.tsx"
+          support.write_text("""import { Sheet } from './controls';
+
+          export function SupportSheet({ onClose }: { onClose: () => void }) {
+            return (
+              <Sheet open onClose={onClose} title="О проекте NEMFIL MUSIC">
+                <div className="support">
+                  <p className="support-text">
+                    NEMFIL MUSIC — музыкальный плеер на основе открытого проекта Sonara 2.0.2.
+                    Сведения об исходном проекте и лицензии доступны в документации.
+                  </p>
+                </div>
+              </Sheet>
+            );
+          }
+          """)
+          for candidate in [root / "src" / "assets" / "support-card.png", root / "assets" / "support-card.png"]:
+              if candidate.exists():
+                  candidate.unlink()
+
+          i18n = root / "src" / "ui" / "i18n.ts"
+          s = i18n.read_text()
+          s = s.replace("Support the author", "About NEMFIL MUSIC")
+          s = s.replace("Поддержать автора", "О проекте NEMFIL MUSIC")
+          s = s.replace("If Sonara is useful to you, you can support its author with a transfer to this card. Thank you!", "NEMFIL MUSIC is based on the open-source Sonara 2.0.2 project.")
+          s = s.replace("Если Sonara вам нравится, вы можете поддержать автора переводом на эту карту. Спасибо!", "NEMFIL MUSIC создан на основе открытого проекта Sonara 2.0.2.")
+          i18n.write_text(s)
+
+          # Replace the upstream project README with derivative-specific setup notes.
+          (root / "README.md").write_text("""# NEMFIL MUSIC
+
+          NEMFIL MUSIC is a web music player based on Sonara 2.0.2 by Artyom151 and contributors.
+
+          ## Run locally
+
+          Requirements: Node.js 22 and pnpm 11.
+
+          ~~~bash
+          corepack enable
+          corepack prepare pnpm@11.20.0 --activate
+          pnpm install
+          pnpm build
+          pnpm start
+          ~~~
+
+          The web server serves the built app and its /api endpoints from the same origin.
+
+          ## Deployment
+
+          The repository includes a Render Blueprint at its root. Deploy it as a web service; GitHub Pages alone cannot run the Node API server required for music search and streaming.
+
+          ## Attribution and license
+
+          This derivative is based on Sonara 2.0.2. The upstream project is licensed under Apache License 2.0. Original LICENSE and NOTICE files are retained.
+          See NEMFIL-CHANGES.md for the modifications made for NEMFIL MUSIC.
+          """)
           # A new NEMFIL mark, not the original Sonara logo.
           (root / "public" / "nemfil-logo.svg").write_text("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
           <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c4b5fd"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
