@@ -1,0 +1,73 @@
+name: NEMFIL MUSIC Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/nemfil-music-android.yml"
+      - "nemfil-music/capacitor.config.ts"
+      - "nemfil-music/android/**"
+      - "nemfil-music/package.json"
+      - "nemfil-music/pnpm-lock.yaml"
+      - "nemfil-music/src/**"
+      - "nemfil-music/public/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nemfil-music-android
+  cancel-in-progress: false
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@11.20.0 --activate
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+
+      - name: Install dependencies
+        working-directory: nemfil-music
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Build web assets
+        working-directory: nemfil-music
+        run: pnpm build
+
+      - name: Sync Capacitor Android project
+        working-directory: nemfil-music
+        run: pnpm exec cap sync android
+
+      - name: Build installable debug APK
+        working-directory: nemfil-music/android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Upload NEMFIL MUSIC APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEMFIL-MUSIC-Android-APK
+          path: nemfil-music/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
