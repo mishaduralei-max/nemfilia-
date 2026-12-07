@@ -23,7 +23,7 @@ import './platform/pot';
 import './platform/memory';
 import './account/sync';
 import './account/cloud';
-import { isAndroid, isCapacitor } from './platform';
+import { isAndroid, isCapacitor, isTauri } from './platform';
 import { detectTier } from './platform/perf';
 import { useSettings } from './store/settings';
 import { schemeFor } from './theme/ThemeController';
@@ -38,6 +38,10 @@ document.documentElement.dataset.perf = detectTier();
 // DOM before React paints so the very first frame already has its glass layers.
 warmGlass();
 startLiquidGlass();
+
+if (!isCapacitor && !isTauri && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch((error) => console.warn('[offline] service worker registration failed', error));
+}
 
 if (isCapacitor) {
   import('@capacitor/status-bar').then(({ StatusBar, Style }) => {
