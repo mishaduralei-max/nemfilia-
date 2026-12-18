@@ -1,3 +1,4 @@
+// CHAT CONTROL Worker — deploy trigger
 const OWNER_ID = 2117273097;
 const ALLOWED_ORIGIN = "https://mishaduralei-max.github.io";
 const DEFAULT_TARGETS = [
