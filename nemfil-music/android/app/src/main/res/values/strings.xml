@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">NEMFIL MUSIC</string>
-    <string name="title_activity_main">NEMFIL MUSIC</string>
-    <string name="package_name">app.nemfil.music</string>
-    <string name="custom_url_scheme">app.nemfil.music</string>
-</resources>
