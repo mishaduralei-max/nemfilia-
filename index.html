@@ -28,7 +28,7 @@ select,input,textarea,.editor{width:100%;background:var(--panel);border:1px soli
 <main>
 <div class="tabs"><button class="tab active" data-tab="post">Пост</button><button class="tab" data-tab="article">Статья</button><button class="tab" data-tab="drafts">Черновики</button></div>
 <section class="section active" id="post">
-<label class="label">КУДА ОПУБЛИКОВАТЬ</label><select id="target"><option value="">Список чатов появится после подключения</option></select>
+<label class="label">КУДА ОПУБЛИКОВАТЬ</label><select id="target" multiple size="4"><option value="">Загрузка доступных чатов…</option></select><div class="muted" style="margin-top:6px">Можно выбрать несколько чатов. Отображаются только чаты, где бот может публиковать.</div>
 <label class="label">ТЕКСТ СООБЩЕНИЯ</label><div class="editor" id="editor" contenteditable="true" data-placeholder="Напиши текст публикации..."></div>
 <div class="toolbar">
 <button class="tool" data-cmd="bold"><b>Ж</b>Жирный</button><button class="tool" data-cmd="italic"><b>К</b>Курсив</button><button class="tool" data-cmd="underline"><b>Ч</b>Подчёркнутый</button><button class="tool" data-cmd="strikeThrough"><b>S̶</b>Зачёркнутый</button>
@@ -38,8 +38,8 @@ select,input,textarea,.editor{width:100%;background:var(--panel);border:1px soli
 <div id="photos"></div>
 <div class="row" style="margin-top:14px"><button class="action" id="save">Сохранить черновик</button><button class="action" id="previewBtn">Предпросмотр</button></div>
 <div class="card"><div class="label" style="margin-top:0">ПРЕДПРОСМОТР</div><div class="preview" id="preview">Здесь будет отображаться публикация.</div></div>
-<div class="notice">Публикация пока отключена: сначала подключим защищённый сервер и проверку владельца Telegram ID. Никакие сообщения не отправляются.</div>
-<button class="action primary" disabled style="width:100%;margin-top:12px">Опубликовать — подключение сервера</button>
+<div class="notice" id="notice">Проверяем защищённое соединение с ботом…</div>
+<button class="action primary" id="publish" style="width:100%;margin-top:12px" disabled>Опубликовать</button>
 </section>
 <section class="section" id="article">
 <label class="label">ЗАГОЛОВОК СТАТЬИ</label><input id="articleTitle" placeholder="Название публикации">
@@ -51,6 +51,12 @@ select,input,textarea,.editor{width:100%;background:var(--panel);border:1px soli
 </main>
 <script>
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
+const API="https://proud-hill-89cc.misha-duralei.workers.dev";
+const target=document.getElementById("target"),notice=document.getElementById("notice"),publishBtn=document.getElementById("publish");
+function picked(){return [...target.selectedOptions].map(o=>o.value).filter(Boolean)}
+async function api(path,opts={}){if(!tg?.initData)throw new Error("Открой Mini App через Telegram.");return fetch(API+path,{...opts,headers:{...(opts.headers||{}),"X-Telegram-Init-Data":tg.initData}})}
+async function loadChats(){try{const r=await api("/api/chats");const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"Не удалось загрузить чаты");target.innerHTML=d.chats.map(c=>"<option value=\""+c.id+"\">"+c.title+" · "+(c.type==="channel"?"канал":"группа")+"</option>").join("");if(!d.chats.length)target.innerHTML="<option value=\"\">Нет чатов с правами публикации</option>";notice.textContent=d.chats.length?"Соединение защищено. Доступных чатов: "+d.chats.length:"Бот пока не найден в чатах с правами публикации.";publishBtn.disabled=!d.chats.length;document.getElementById("status").textContent="СЕРВЕР ПОДКЛЮЧЁН"}catch(e){notice.textContent=e.message;document.getElementById("status").textContent="НЕТ СОЕДИНЕНИЯ"}}
+loadChats();
 const editor=document.getElementById('editor'),files=document.getElementById('files');let photos=[];
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab,.section').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById(b.dataset.tab).classList.add('active');if(b.dataset.tab==='drafts')renderDrafts()});
 document.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>{editor.focus();if(b.dataset.value==='code')document.execCommand('insertHTML',false,'<code>'+escapeHtml(getSelectionText()||'текст')+'</code>');else document.execCommand(b.dataset.cmd,false,null)});
@@ -61,6 +67,7 @@ function getSelectionText(){return window.getSelection()?.toString()||''}functio
 function wrapSelection(tag){const s=window.getSelection();if(!s||!s.rangeCount)return;const r=s.getRangeAt(0);if(r.collapsed)return;const el=document.createElement(tag);try{r.surroundContents(el)}catch(e){el.textContent=r.toString();r.deleteContents();r.insertNode(el)}}
 files.onchange=()=>{photos=[...files.files].map(f=>URL.createObjectURL(f));document.getElementById('photos').innerHTML=photos.map(src=>'<img src="'+src+'">').join('')};
 document.getElementById('previewBtn').onclick=()=>{document.getElementById('preview').innerHTML=editor.innerHTML||'Пустая публикация'};
+publishBtn.onclick=async()=>{const ids=picked();if(!ids.length){notice.textContent="Выбери хотя бы один чат.";return}if(!editor.innerHTML.trim()&&!files.files.length){notice.textContent="Добавь текст или фотографии.";return}publishBtn.disabled=true;publishBtn.textContent="Отправляем…";try{const fd=new FormData();fd.append("chat_ids",JSON.stringify(ids));fd.append("html",editor.innerHTML);[...files.files].forEach(f=>fd.append("photos",f,f.name));const r=await api("/api/publish",{method:"POST",body:fd});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"Ошибка публикации");notice.textContent="Опубликовано в чатах: "+d.sent;editor.innerHTML="";files.value="";photos=[];document.getElementById("photos").innerHTML=""}catch(e){notice.textContent=e.message}finally{publishBtn.disabled=false;publishBtn.textContent="Опубликовать"}};
 function saveDraft(kind,title,body){const all=JSON.parse(localStorage.getItem('chat-control-drafts')||'[]');all.unshift({kind,title,body,date:new Date().toLocaleString('ru-RU')});localStorage.setItem('chat-control-drafts',JSON.stringify(all.slice(0,50)));alert('Черновик сохранён на этом устройстве');}
 document.getElementById('save').onclick=()=>saveDraft('Пост','Пост',editor.innerHTML);
 document.getElementById('articleSave').onclick=()=>saveDraft('Статья',document.getElementById('articleTitle').value,document.getElementById('articleBody').value);
